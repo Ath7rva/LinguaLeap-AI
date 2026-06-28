@@ -30,7 +30,7 @@ jobs:
           npx remotion render LinguaLeapDemo artifacts/lingualeap-premium-demo-60fps.mp4
 
       - name: Upload demo video artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lingualeap-premium-demo-60fps
           path: demo-remotion/artifacts/lingualeap-premium-demo-60fps.mp4
