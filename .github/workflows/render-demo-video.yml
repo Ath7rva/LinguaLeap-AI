@@ -1,0 +1,37 @@
+name: Render LinguaLeap Demo Video
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demo-remotion/package-lock.json
+
+      - name: Install demo video dependencies
+        working-directory: demo-remotion
+        run: npm ci
+
+      - name: Render premium 60fps demo
+        working-directory: demo-remotion
+        run: |
+          mkdir -p artifacts
+          npx remotion render LinguaLeapDemo artifacts/lingualeap-premium-demo-60fps.mp4
+
+      - name: Upload demo video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lingualeap-premium-demo-60fps
+          path: demo-remotion/artifacts/lingualeap-premium-demo-60fps.mp4
+          if-no-files-found: error
