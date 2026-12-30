@@ -9,10 +9,10 @@ import json
 import logging
 import re
 import time
-from typing import Literal
+from typing import Annotated, Literal
 
 from openai import OpenAI
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_validator
 
 from app.core.config import get_settings
 from app.services.cache import get_json, set_json
@@ -40,9 +40,17 @@ class AIUnavailable(Exception):
     """The AI provider could not give a usable answer."""
 
 
+def _plain(text: str) -> str:
+    """The chat shows plain text, so drop any markdown marks the model adds anyway."""
+    return re.sub(r"\*\*|__|`", "", text).strip()
+
+
+PlainText = Annotated[str, AfterValidator(_plain)]
+
+
 class TutorPayload(BaseModel):
-    reply: str = Field(min_length=1, max_length=4000)
-    correction: str = Field(default="", max_length=1200)
+    reply: PlainText = Field(min_length=1, max_length=4000)
+    correction: PlainText = Field(default="", max_length=1200)
     vocab_term: str = Field(default="", max_length=120)
     vocab_meaning: str = Field(default="", max_length=240)
     grammar_update: str = Field(default="", max_length=240)

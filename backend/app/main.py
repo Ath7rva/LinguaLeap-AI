@@ -59,7 +59,7 @@ app.add_middleware(RequestContextMiddleware)
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
-        return security_headers(await call_next(request))
+        return security_headers(await call_next(request), request.url.path)
 
 
 app.add_middleware(SecurityHeadersMiddleware)

@@ -34,11 +34,13 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         return response
 
 
-def security_headers(response):
+def security_headers(response, path: str = ""):
     response.headers["x-content-type-options"] = "nosniff"
     response.headers["x-frame-options"] = "DENY"
     response.headers["referrer-policy"] = "strict-origin-when-cross-origin"
     response.headers["permissions-policy"] = "camera=(), geolocation=(), microphone=(self)"
+    if path in {"/docs", "/redoc"}:
+        return response  # the interactive API reference loads its scripts from a CDN
     response.headers["content-security-policy"] = (
         "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
