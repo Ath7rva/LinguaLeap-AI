@@ -281,3 +281,19 @@ def test_exercises_that_reveal_their_answer_are_dropped():
     leaking = [item("Translate hello (नमस्ते).", "नमस्ते"), item("Is it der or die?", "der")]
     payload = ai.GeneratedPracticePayload(exercises=leaking + good)
     assert [entry.prompt for entry in payload.exercises] == [entry["prompt"] for entry in good]
+
+
+def test_personalised_practice_only_reuses_words_from_the_selected_language(client, monkeypatch):
+    seen = {}
+
+    def fake_practice(language, _level, _weak, terms):
+        seen[language] = terms
+        raise ai.AIUnavailable("stop here")
+
+    token = client.post("/auth/guest", json={"language_code": "hi"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    monkeypatch.setattr(ai, "generate_personalized_practice", fake_practice)
+    client.post("/advanced/practice-jobs", headers=headers, json={"idempotency_key": "language-hi"})
+    client.post("/platform/language", headers=headers, json={"language_code": "ja"})
+    client.post("/advanced/practice-jobs", headers=headers, json={"idempotency_key": "language-ja"})
+    assert seen["hi"] and seen["ja"] == []

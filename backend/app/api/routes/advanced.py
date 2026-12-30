@@ -181,7 +181,9 @@ def process_practice_job(job_id: str):
         user = db.query(User).filter(User.id == job.user_id).first()
         mastery = mastery_snapshot(db, user)
         weak = [item["skill"] for item in sorted(mastery, key=lambda x: x["mastery"])[:2]]
-        terms = [row.term for row in db.query(ReviewItem).filter(ReviewItem.user_id == user.id).order_by(ReviewItem.next_review_at).limit(8)]
+        terms = [row.term for row in db.query(ReviewItem).filter(
+            ReviewItem.user_id == user.id, ReviewItem.language_code == user.selected_language
+        ).order_by(ReviewItem.next_review_at).limit(8)]
         result = ai_service.generate_personalized_practice(user.selected_language, user.cefr_level, weak, terms)
         usage = result.pop("_usage", None)
         persisted = []
