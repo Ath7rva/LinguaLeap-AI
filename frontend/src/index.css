@@ -82,15 +82,14 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .picker [aria-checked='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .picker [aria-checked='true'] span { background: var(--accent); color: #fff; }
 .exchange { display: grid; grid-template-columns: .8fr 1.2fr; gap: clamp(24px, 5vw, 72px); align-items: center; padding: clamp(32px, 5vw, 64px); border-radius: 28px; background: var(--tint); }
-.exchange h2, .what h2, .built h2 { font-size: clamp(1.6rem, 3.2vw, 2.5rem); }
+.exchange h2, .what h2 { font-size: clamp(1.6rem, 3.2vw, 2.5rem); }
 .exchange-thread { display: flex; flex-direction: column; gap: 14px; }
 .what { padding: 76px 0; display: grid; grid-template-columns: .8fr 1.2fr; gap: clamp(24px, 5vw, 72px); }
 .what dl > div { display: grid; grid-template-columns: 150px 1fr; gap: 20px; padding: 18px 0; border-top: 1px solid var(--line); }
 .what dt { font-weight: 700; }
 .what dd { color: var(--muted); }
-.built { display: grid; gap: 14px; border-top: 1px solid var(--line); padding-top: 40px; }
-.built p { max-width: 66ch; color: var(--muted); }
-.built a { color: var(--accent-deep); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; margin-right: 22px; }
+
+.landing-foot { border-top: 1px solid var(--line); padding-top: 24px; color: var(--muted); }
 
 /* Chat bubbles, shared by the landing page and the tutor */
 .bubble { max-width: min(86%, 60ch); padding: 13px 17px; border-radius: 16px; overflow-wrap: anywhere; }

@@ -87,19 +87,15 @@ export default function LandingPage() {
           <dl>
             <div><dt>AI tutor</dt><dd>Conversational practice with context, corrections and explanations in English.</dd></div>
             <div><dt>Pronunciation</dt><dd>Record a phrase and receive a score with word by word results.</dd></div>
-            <div><dt>Memory cards</dt><dd>Vocabulary is scheduled for review with the SM-2 spaced repetition algorithm.</dd></div>
+            <div><dt>Memory cards</dt><dd>New words come back for review just as you are about to forget them.</dd></div>
             <div><dt>Listening</dt><dd>Audio exercises at normal and slow speed with comprehension questions.</dd></div>
             <div><dt>Translation</dt><dd>Translate English text with pronunciation, usage details and one click saving to your deck.</dd></div>
             <div><dt>Progress tracking</dt><dd>Accuracy, daily activity, streaks and average scores for each skill.</dd></div>
           </dl>
         </section>
-
-        <section className="built">
-          <h2>Technology</h2>
-          <p>React, TypeScript, Python, FastAPI and PostgreSQL, with language and speech models on Groq. Built by Atharva Salunke.</p>
-          <p><a href="https://github.com/Ath7rva/lingualeap-ai">Source code</a> <a href="https://lingualeap-api.vercel.app/docs">API documentation</a></p>
-        </section>
       </main>
+
+      <footer className="landing-foot">© {new Date().getFullYear()} LinguaLeap</footer>
     </div>
   )
 }
