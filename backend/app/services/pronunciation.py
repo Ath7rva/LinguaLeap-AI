@@ -2,7 +2,13 @@ import re
 from difflib import SequenceMatcher
 
 
+JAPANESE = re.compile(r"[\u3040-\u30ff\u4e00-\u9faf]")
+
+
 def _tokens(text: str):
+    if JAPANESE.search(text):
+        # Japanese is written without spaces, so whole sentences would score 0 or 100.
+        return re.findall(r"[\w\u3040-\u30ff\u4e00-\u9faf]", text.casefold())
     return re.findall(r"[\w\u0900-\u097f\u3040-\u30ff\u4e00-\u9faf]+", text.casefold(), re.UNICODE)
 
 

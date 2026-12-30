@@ -1,3 +1,7 @@
+import unicodedata
+from datetime import date
+
+
 LANGUAGES = [
     {
         "code": "hi",
@@ -288,21 +292,50 @@ CURRICULUM = {
 }
 
 
+def mcq(exercise_id, prompt, options, answer, meaning, skill="vocabulary", complexity="basic"):
+    return {
+        "id": exercise_id, "type": "mcq", "prompt": prompt, "options": options, "answer": answer,
+        "meaning": meaning, "skill": skill, "complexity": complexity,
+    }
+
+
+def fill(exercise_id, prompt, answer, accept, meaning, skill="writing", complexity="basic"):
+    return {
+        "id": exercise_id, "type": "fill", "prompt": prompt, "answer": answer, "accept": accept,
+        "meaning": meaning, "skill": skill, "complexity": complexity,
+    }
+
+
 EXERCISES = {
     "hi": [
-        {"id": "hi-mcq-hello", "type": "mcq", "prompt": "How do you say 'Hello'?", "options": ["नमस्ते", "धन्यवाद", "नहीं"], "answer": "नमस्ते", "skill": "vocabulary", "complexity": "basic"},
-        {"id": "hi-fill-thanks", "type": "fill", "prompt": "Type the Hindi word for 'Thank you'.", "answer": "धन्यवाद", "skill": "writing", "complexity": "basic"},
-        {"id": "hi-match-water", "type": "mcq", "prompt": "Which word means 'water'?", "options": ["रोटी", "पानी", "किताब"], "answer": "पानी", "skill": "vocabulary", "complexity": "basic"},
+        mcq("hi-mcq-hello", "How do you say 'Hello'?", ["धन्यवाद", "नमस्ते", "नहीं"], "नमस्ते", "hello"),
+        fill("hi-fill-thanks", "Type the Hindi word for 'Thank you'.", "धन्यवाद", ["dhanyavaad", "dhanyavad", "dhanyawad", "shukriya", "शुक्रिया"], "thank you"),
+        mcq("hi-match-water", "Which word means 'water'?", ["रोटी", "पानी", "किताब"], "पानी", "water"),
+        mcq("hi-mcq-hoon", "Complete: मैं ठीक ___। (I am fine.)", ["हूँ", "है", "हो"], "हूँ", "am (with मैं)", "grammar"),
+        mcq("hi-mcq-meri", "Which is correct for 'my book'?", ["मेरा किताब", "मेरी किताब", "मेरे किताब"], "मेरी किताब", "my book", "grammar", "intermediate"),
+        fill("hi-fill-water", "Type the Hindi word for 'water'.", "पानी", ["paani", "pani"], "water"),
+        mcq("hi-mcq-please", "Complete politely: ___ मुझे पानी दीजिए। (Please give me water.)", ["कृपया", "नाम", "कहाँ"], "कृपया", "please", "vocabulary", "intermediate"),
+        mcq("hi-mcq-order", "Which sentence has natural Hindi word order for 'This is water'?", ["यह है पानी यह", "यह पानी है", "है यह पानी"], "यह पानी है", "this is water", "grammar", "intermediate"),
     ],
     "de": [
-        {"id": "de-mcq-hello", "type": "mcq", "prompt": "How do you say 'Good day'?", "options": ["Guten Tag", "Danke", "Nein"], "answer": "Guten Tag", "skill": "vocabulary", "complexity": "basic"},
-        {"id": "de-fill-thanks", "type": "fill", "prompt": "Type the German word for 'Thank you'.", "answer": "danke", "skill": "writing", "complexity": "basic"},
-        {"id": "de-mcq-water", "type": "mcq", "prompt": "Which word means 'water'?", "options": ["Brot", "Wasser", "Buch"], "answer": "Wasser", "skill": "vocabulary", "complexity": "basic"},
+        mcq("de-mcq-hello", "How do you say 'Good day'?", ["Danke", "Guten Tag", "Nein"], "Guten Tag", "good day"),
+        fill("de-fill-thanks", "Type the German word for 'Thank you'.", "danke", ["danke schön", "danke schoen"], "thank you"),
+        mcq("de-mcq-water", "Which word means 'water'?", ["Brot", "Wasser", "Buch"], "Wasser", "water"),
+        mcq("de-mcq-heisse", "Complete: Ich ___ Alex. (My name is Alex.)", ["heißt", "heiße", "heißen"], "heiße", "am called (with ich)", "grammar"),
+        mcq("de-mcq-order", "Which sentence has the verb in the right place?", ["Morgens ich lerne Deutsch.", "Morgens lerne ich Deutsch.", "Morgens ich Deutsch lerne."], "Morgens lerne ich Deutsch.", "In the morning I study German", "grammar", "intermediate"),
+        fill("de-fill-book", "Type the German for 'the book', with its article.", "das Buch", [], "the book"),
+        mcq("de-mcq-einen", "Complete: Ich möchte ___ Kaffee.", ["ein", "eine", "einen"], "einen", "a (masculine, accusative)", "grammar", "intermediate"),
+        mcq("de-mcq-where", "You need the station. What do you ask?", ["Wo ist der Bahnhof?", "Wann arbeitest du?", "Wie heißt du?"], "Wo ist der Bahnhof?", "Where is the station?", "vocabulary", "intermediate"),
     ],
     "ja": [
-        {"id": "ja-mcq-hello", "type": "mcq", "prompt": "How do you say 'Hello'?", "options": ["こんにちは", "ありがとう", "いいえ"], "answer": "こんにちは", "skill": "vocabulary", "complexity": "basic"},
-        {"id": "ja-fill-thanks", "type": "fill", "prompt": "Type the Japanese expression for 'Thank you'.", "answer": "ありがとう", "skill": "writing", "complexity": "basic"},
-        {"id": "ja-mcq-water", "type": "mcq", "prompt": "Which word means 'water'?", "options": ["水", "本", "パン"], "answer": "水", "skill": "vocabulary", "complexity": "basic"},
+        mcq("ja-mcq-hello", "How do you say 'Hello'?", ["ありがとう", "こんにちは", "いいえ"], "こんにちは", "hello"),
+        fill("ja-fill-thanks", "Type the Japanese expression for 'Thank you'.", "ありがとう", ["arigatou", "arigato", "arigatō", "ありがとうございます", "arigatou gozaimasu"], "thank you"),
+        mcq("ja-mcq-water", "Which word means 'water'?", ["本", "水", "駅"], "水", "water"),
+        mcq("ja-mcq-wa", "Complete: 私___ユキです。 (I am Yuki.)", ["は", "を", "で"], "は", "topic marker", "grammar"),
+        mcq("ja-mcq-o", "Complete: 水___ください。 (Water, please.)", ["に", "を", "は"], "を", "object marker", "grammar", "intermediate"),
+        fill("ja-fill-water", "Type the Japanese word for 'water'.", "水", ["mizu", "みず"], "water"),
+        mcq("ja-mcq-where", "You need the station. What do you ask?", ["駅はどこですか。", "お元気ですか。", "学生です。"], "駅はどこですか。", "Where is the station?", "vocabulary", "intermediate"),
+        mcq("ja-mcq-morning", "It is 8 am. Which greeting fits?", ["こんばんは", "おはようございます", "おやすみなさい"], "おはようございます", "good morning"),
     ],
 }
 
@@ -326,3 +359,21 @@ def find_exercise(exercise_id):
             if exercise["id"] == exercise_id:
                 return language_code, exercise
     return None
+
+
+def _normalize(text: str) -> str:
+    text = unicodedata.normalize("NFC", text).strip().casefold()
+    return " ".join(text.strip("।。.!?！？").split())
+
+
+def is_correct_answer(exercise, answer: str) -> bool:
+    """Accept native script or the listed romanized spellings, so nobody needs a special keyboard."""
+    accepted = [exercise["answer"], *exercise.get("accept", [])]
+    return _normalize(answer) in {_normalize(item) for item in accepted}
+
+
+def daily_word(language_code):
+    """A different curriculum word each day, the same for every learner of that language."""
+    words = [term for level in CURRICULUM[language_code] for item in level["lessons"] for term in item["vocabulary"]]
+    word = words[date.today().toordinal() % len(words)]
+    return {"word": word["term"], "romanization": word["romanization"], "meaning": word["meaning"]}

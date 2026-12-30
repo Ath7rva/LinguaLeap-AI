@@ -6,6 +6,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     groq_api_key: str = ""
+    # Tried in order. Groq retires models with short notice, so a retired first
+    # choice must not take the tutor down (it did once: llama-3.3-70b-versatile).
+    groq_chat_models: str = "openai/gpt-oss-120b,openai/gpt-oss-20b"
+    groq_stt_model: str = "whisper-large-v3-turbo"
+    groq_timeout_seconds: float = 20.0
     secret_key: str = "dev-secret-key-change-in-production"
     access_token_expire_minutes: int = 10080  # 7 days
     database_url: str = "sqlite:///./lingualeap.db"
@@ -25,6 +30,10 @@ class Settings(BaseSettings):
     groq_input_cost_per_million: float = 0.0
     groq_output_cost_per_million: float = 0.0
     environment: str = "development"
+    # Only this project's own frontend and its Vercel previews may call the API.
+    cors_origin_regex: str = r"https://lingualeap-[a-z0-9-]*salunkeatharva07-8745s-projects\.vercel\.app"
+    production_frontend_url: str = "https://lingualeap-ai-eight.vercel.app"
+    guest_lifetime_hours: int = 24
 
 @lru_cache()
 def get_settings() -> Settings:
