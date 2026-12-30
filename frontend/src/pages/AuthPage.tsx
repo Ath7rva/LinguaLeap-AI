@@ -1,147 +1,128 @@
-import { useState } from 'react'
-import { ArrowRight, BrainCircuit, Eye, EyeOff, Loader2, ShieldCheck, Sparkles } from 'lucide-react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Eye, EyeOff, Loader2 } from 'lucide-react'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { forgotPassword, loginUser, registerUser, resetPassword, verifyEmail } from '../lib/api'
+import { Brand, ErrorNote } from '../components/ui'
+import { errorMessage, fetchAuthOptions, forgotPassword, loginUser, registerUser, resetPassword, verifyEmail } from '../lib/api'
+import { isLanguage, LANGUAGE_META } from '../lib/languages'
+import { useGuest } from '../lib/useGuest'
 import { useAuthStore } from '../store/auth'
+import { LanguageCode } from '../types'
+
+type Mode = 'register' | 'login' | 'forgot'
+
+const titles: Record<Mode, string> = {
+  register: 'Create your account',
+  login: 'Sign in',
+  forgot: 'Reset your password',
+}
 
 export default function AuthPage() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const setAuth = useAuthStore((state) => state.setAuth)
-  const [mode, setMode] = useState<'register' | 'login' | 'forgot'>('register')
+  const [params] = useSearchParams()
+  const { user, signIn } = useAuthStore()
+  const guest = useGuest()
+  const requested = params.get('language')
+  const [mode, setMode] = useState<Mode>(params.get('mode') === 'login' ? 'login' : 'register')
   const [form, setForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    proficiency: 'beginner',
-    learning_goal: 'Everyday conversation',
-    research_consent: false,
-    researcher_access_code: '',
-    invitation_token: '',
-    selected_language: ['hi', 'de', 'ja'].includes(searchParams.get('language') || '') ? searchParams.get('language')! : 'hi',
+    name: '', email: '', password: '', proficiency: 'beginner',
+    selected_language: (isLanguage(requested) ? requested : 'hi') as LanguageCode,
   })
+  const [reset, setReset] = useState({ token: '', password: '' })
+  const [resetSent, setResetSent] = useState(false)
+  const [canReset, setCanReset] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [recovery, setRecovery] = useState({ token: '', password: '' })
+
+  useEffect(() => { fetchAuthOptions().then((data) => setCanReset(data.password_reset)).catch(() => setCanReset(false)) }, [])
+
+  if (user && !loading) return <Navigate to="/app/today" replace />
+
+  const change = (field: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setForm({ ...form, [field]: event.target.value })
+  const switchTo = (next: Mode) => { setMode(next); setError(''); setNotice('') }
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    setLoading(true)
-    setError('')
-    setNotice('')
+    setLoading(true); setError(''); setNotice('')
     try {
       if (mode === 'forgot') {
-        if (recovery.token && recovery.password) {
-          await resetPassword(recovery.token, recovery.password)
-          setNotice('Password changed. You can sign in now.')
-          setMode('login')
+        if (resetSent) {
+          await resetPassword(reset.token, reset.password)
+          setMode('login'); setResetSent(false); setNotice('Password changed. Sign in with the new one.')
         } else {
           const data = await forgotPassword(form.email)
-          setNotice(data.reset_token ? `Development reset token: ${data.reset_token}` : data.message)
-          if (data.reset_token) setRecovery({ ...recovery, token: data.reset_token })
+          setResetSent(true)
+          setReset({ token: data.reset_token || '', password: '' })
+          setNotice('If that account exists, a reset code is on its way to your inbox.')
         }
         return
       }
-      const data = mode === 'register'
-        ? await registerUser(form)
-        : await loginUser(form.email, form.password)
+      const data = mode === 'register' ? await registerUser(form) : await loginUser(form.email, form.password)
       if (data.verification_token) await verifyEmail(data.verification_token)
-      setAuth({ ...data.user, email_verified: data.user.email_verified || !!data.verification_token }, data.access_token, data.refresh_token)
-      navigate('/app/dashboard')
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Unable to continue. Please try again.')
+      signIn(data.user, data.access_token, data.refresh_token)
+      navigate('/app/today')
+    } catch (err) {
+      setError(errorMessage(err))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <main className="auth-world">
-      <section className="auth-promise">
-        <div className="mini-brand"><span>LL</span> LINGUALEAP AI</div>
-        <h1>Your adaptive<br />language world<br />starts here.</h1>
-        <p>Practice with an AI tutor, earn XP, review at the right time, and watch your growth through retention and engagement analytics.</p>
-        <div className="promise-list">
-          <div><Sparkles /> Chat, speak, and learn through one connected loop.</div>
-          <div><BrainCircuit /> Track vocabulary, mistakes, proficiency shifts, and streaks.</div>
-          <div><ShieldCheck /> Research tools use separate, access-controlled authorization.</div>
-        </div>
-      </section>
-
-      <section className="auth-card">
-        <div className="auth-tabs">
-          <button className={mode === 'register' ? 'active' : ''} onClick={() => setMode('register')}>Register</button>
-          <button className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')}>Login</button>
-        </div>
-        <div className="auth-heading">
-          <span>{mode === 'register' ? 'NEW LEARNER' : mode === 'forgot' ? 'ACCOUNT RECOVERY' : 'WELCOME BACK'}</span>
-          <h2>{mode === 'register' ? 'Create your learner profile' : mode === 'forgot' ? 'Reset your password' : 'Continue your learning path'}</h2>
-          <p>{mode === 'register' ? 'We will pre-fill your skill tree and adaptive memory profile.' : mode === 'forgot' ? 'Request a one-time reset token, then choose a new password.' : 'Your lessons, tutor memory, and analytics are waiting.'}</p>
-        </div>
-
-        <form onSubmit={submit} className="auth-form">
-          {mode === 'register' && (
-            <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ava Learner" required /></label>
-          )}
-          <label>Email<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" required /></label>
-          {mode !== 'forgot' && <label>Password
-            <div className="password-wrap">
-              <input type={showPassword ? 'text' : 'password'} minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="At least 8 characters" required />
-              <button type="button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff /> : <Eye />}</button>
-            </div>
-          </label>}
-          {mode === 'forgot' && recovery.token ? (
-            <>
-              <label>Reset token<input value={recovery.token} onChange={(e) => setRecovery({ ...recovery, token: e.target.value })} required /></label>
-              <label>New password<input type="password" minLength={10} value={recovery.password} onChange={(e) => setRecovery({ ...recovery, password: e.target.value })} required /></label>
-            </>
-          ) : null}
-          {mode === 'register' && (
-            <>
-            <div className="auth-grid">
-              <label>Learning language
-                <select value={form.selected_language} onChange={(e) => setForm({ ...form, selected_language: e.target.value })}>
-                  <option value="hi">Hindi</option><option value="de">German</option><option value="ja">Japanese</option>
-                </select>
-              </label>
-              <label>Starting level
-                <select value={form.proficiency} onChange={(e) => setForm({ ...form, proficiency: e.target.value })}>
-                  <option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option>
-                </select>
-              </label>
-              <label>Primary goal
-                <select value={form.learning_goal} onChange={(e) => setForm({ ...form, learning_goal: e.target.value })}>
-                  <option>Everyday conversation</option><option>Travel confidence</option><option>Academic fluency</option><option>Professional communication</option>
-                </select>
-              </label>
-            </div>
-            <label className="consent-check">
-              <input type="checkbox" checked={form.research_consent} onChange={(e) => setForm({ ...form, research_consent: e.target.checked })} />
-              <span><strong>Join the optional learning study</strong>Allow anonymized interaction and progress data to be used in experiment comparisons. You can withdraw later.</span>
-            </label>
-            <label>Researcher invitation token <small>(optional)</small>
-              <input value={form.invitation_token} onChange={(e) => setForm({ ...form, invitation_token: e.target.value })} placeholder="Only for invited researchers" />
-            </label>
-            </>
-          )}
-          {mode === 'register' && form.email.toLowerCase().endsWith('@admin.local') ? (
-            <label>Researcher access code
-              <input type="password" value={form.researcher_access_code} onChange={(e) => setForm({ ...form, researcher_access_code: e.target.value })} placeholder="Private project code" required />
-            </label>
-          ) : null}
-          {error && <div className="auth-error">{error}</div>}
-          {notice && <div className="inline-notice">{notice}</div>}
-          <button className="auth-submit" disabled={loading}>
-            {loading ? <Loader2 className="spin" /> : null}
-            {mode === 'register' ? 'Create account' : mode === 'forgot' ? (recovery.token ? 'Set new password' : 'Request reset token') : 'Sign in'} <ArrowRight />
+    <div className="auth" data-lang={form.selected_language}>
+      <aside className="auth-side">
+        <Brand />
+        <span className="auth-glyph" aria-hidden="true">{LANGUAGE_META[form.selected_language].glyph}</span>
+        <div>
+          <h2>Just looking around?</h2>
+          <p>Skip the form. The demo opens a private workspace with every feature unlocked.</p>
+          <button type="button" className="button" disabled={!!guest.starting} onClick={() => guest.start(form.selected_language)}>
+            {guest.starting ? <><Loader2 className="spin" size={16} /> Setting up</> : 'Open the demo'}
           </button>
+          {guest.error ? <ErrorNote message={guest.error} /> : null}
+        </div>
+      </aside>
+
+      <main className="auth-main">
+        <form onSubmit={submit}>
+          <h1>{titles[mode]}</h1>
+          {notice ? <p className="notice" role="status">{notice}</p> : null}
+          {error ? <ErrorNote message={error} /> : null}
+          {mode === 'register' ? <label>Name<input value={form.name} onChange={change('name')} autoComplete="name" required /></label> : null}
+          {!resetSent || mode !== 'forgot' ? <label>Email<input type="email" value={form.email} onChange={change('email')} autoComplete="email" required /></label> : null}
+          {mode !== 'forgot' ? (
+            <label>Password
+              <span className="with-icon">
+                <input type={showPassword ? 'text' : 'password'} minLength={8} value={form.password} onChange={change('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required />
+                <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              </span>
+              {mode === 'register' ? <small>At least 8 characters</small> : null}
+            </label>
+          ) : null}
+          {mode === 'forgot' && resetSent ? <>
+            <label>Reset code<input value={reset.token} onChange={(event) => setReset({ ...reset, token: event.target.value })} required /></label>
+            <label>New password<input type="password" minLength={10} value={reset.password} onChange={(event) => setReset({ ...reset, password: event.target.value })} autoComplete="new-password" required /><small>At least 10 characters</small></label>
+          </> : null}
+          {mode === 'register' ? (
+            <div className="pair">
+              <label>Language<select value={form.selected_language} onChange={change('selected_language')}>{Object.entries(LANGUAGE_META).map(([code, item]) => <option key={code} value={code}>{item.name}</option>)}</select></label>
+              <label>Your level<select value={form.proficiency} onChange={change('proficiency')}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
+            </div>
+          ) : null}
+          <button className="button large" disabled={loading}>
+            {loading ? <Loader2 className="spin" size={18} /> : null}
+            {mode === 'register' ? 'Create account' : mode === 'login' ? 'Sign in' : resetSent ? 'Change password' : 'Send reset code'}
+          </button>
+          <p className="switch">
+            {mode === 'register' ? <>Already have an account? <button type="button" onClick={() => switchTo('login')}>Sign in</button></>
+              : <>New here? <button type="button" onClick={() => switchTo('register')}>Create an account</button></>}
+            {mode === 'login' && canReset ? <button type="button" onClick={() => switchTo('forgot')}>Forgot password</button> : null}
+          </p>
         </form>
-        {mode === 'login' ? <button className="text-auth-action" onClick={() => setMode('forgot')}>Forgot password?</button> : null}
-        <div className="research-tip"><ShieldCheck /><span><strong>Research access</strong>Aggregated comparisons and exports require a project-issued researcher code.</span></div>
-      </section>
-    </main>
+      </main>
+    </div>
   )
 }

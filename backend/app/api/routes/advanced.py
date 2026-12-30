@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import math
 import base64
+import logging
 from datetime import datetime, timedelta
 from statistics import mean, pstdev
 from uuid import uuid4
@@ -15,16 +16,18 @@ from app.core.security import generate_opaque_token, get_current_user, token_has
 from app.database import SessionLocal, get_db
 from app.models import (
     AIJob, AuditLog, Experiment, ExperimentEnrollment, GeneratedExercise, Interaction,
-    ListeningAttempt, ProviderUsage, ResearcherInvitation, ReviewItem, SkillMastery, User,
+    ListeningAttempt, ProviderUsage, ResearcherInvitation, ReviewItem, User,
 )
 from app.services import ai as ai_service
-from app.services.adaptive import cefr_from_placement, learning_health, mastery_snapshot, recommendation, update_mastery
+from app.services.adaptive import award_xp, learning_health, mastery_snapshot, recommendation, update_mastery
+from app.services.placement import grade, public_questions
 from app.services.rate_limit import enforce_rate_limit
 from app.services.email import send_transactional_email
 from app.services.pronunciation import compare_words
 
 router = APIRouter(prefix="/advanced", tags=["advanced"])
 settings = get_settings()
+logger = logging.getLogger("lingualeap")
 
 LISTENING_EXERCISES = {
     "hi": [
@@ -40,13 +43,6 @@ LISTENING_EXERCISES = {
         {"id": "ja-listen-a2", "cefr": "A2", "audio_url": "/audio/ja-listen-a2.mp3", "text": "駅までどうやって行きますか。", "romanization": "eki made dou yatte ikimasu ka", "question": "What is the speaker asking about?", "options": ["How to get to the station", "When the shop closes", "What food costs"], "answer": "How to get to the station"},
     ],
 }
-
-PLACEMENT_QUESTIONS = [
-    {"id": "meaning", "skill": "vocabulary", "answer": "hello"},
-    {"id": "order", "skill": "grammar", "answer": "correct"},
-    {"id": "listen", "skill": "listening", "answer": "understood"},
-    {"id": "write", "skill": "writing", "answer": "complete"},
-]
 
 
 class PlacementSubmission(BaseModel):
@@ -100,38 +96,36 @@ def record_usage(db: Session, user_id: int, operation: str, usage: dict | None, 
         + completion / 1_000_000 * settings.groq_output_cost_per_million
     )
     db.add(ProviderUsage(
-        user_id=user_id, provider="groq", operation=operation, model=ai_service.CHAT_MODEL,
+        user_id=user_id, provider="groq", operation=operation, model=usage.get("model", ai_service.CHAT_MODEL),
         prompt_tokens=prompt, completion_tokens=completion, estimated_cost_usd=round(cost, 8),
         latency_ms=int(usage.get("latency_ms", 0)), success=success,
     ))
 
 
 @router.get("/placement")
-def placement_questions():
+def placement_questions(user: User = Depends(get_current_user)):
     return {
-        "questions": [
-            {"id": "meaning", "skill": "vocabulary", "prompt": "Can you identify a basic greeting?", "options": ["hello", "later", "unknown"]},
-            {"id": "order", "skill": "grammar", "prompt": "Can you recognize a correct beginner sentence pattern?", "options": ["correct", "unsure"]},
-            {"id": "listen", "skill": "listening", "prompt": "After hearing a short greeting, how much did you understand?", "options": ["understood", "partly", "not-yet"]},
-            {"id": "write", "skill": "writing", "prompt": "Can you write one complete introductory sentence?", "options": ["complete", "partial", "not-yet"]},
-        ],
-        "note": "This is a product placement check, not an accredited CEFR examination.",
+        "questions": public_questions(user.selected_language),
+        "note": "A quick product check to pick your starting level. Not an accredited CEFR exam.",
     }
 
 
 @router.post("/placement")
 def submit_placement(payload: PlacementSubmission, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    correct = sum(1 for item in PLACEMENT_QUESTIONS if payload.answers.get(item["id"], "").casefold() == item["answer"])
-    score = round(correct / len(PLACEMENT_QUESTIONS) * 100)
+    score, level, results = grade(user.selected_language, payload.answers)
     user.placement_score = score
-    user.cefr_level = cefr_from_placement(score)
-    user.proficiency = {"A1": "beginner", "A2": "intermediate", "B1": "advanced"}[user.cefr_level]
-    for item in PLACEMENT_QUESTIONS:
-        item_score = 100 if payload.answers.get(item["id"], "").casefold() == item["answer"] else 20
-        update_mastery(db, user, user.selected_language, item["skill"], item_score)
-    db.add(AuditLog(user_id=user.id, action="placement.completed", resource_type="user", resource_id=str(user.id), metadata_json={"score": score, "cefr": user.cefr_level}))
+    user.cefr_level = level
+    user.proficiency = {"A1": "beginner", "A2": "intermediate", "B1": "advanced"}[level]
+    for item in results:
+        update_mastery(db, user, user.selected_language, item["skill"], 100 if item["correct"] else 20)
+    db.add(AuditLog(user_id=user.id, action="placement.completed", resource_type="user", resource_id=str(user.id), metadata_json={"score": score, "cefr": level}))
     db.commit()
-    return {"score": score, "cefr_level": user.cefr_level, "recommendation": recommendation(db, user)}
+    return {
+        "score": score,
+        "cefr_level": level,
+        "review": [{key: item[key] for key in ("id", "prompt", "level", "answer", "correct")} for item in results],
+        "recommendation": recommendation(db, user),
+    }
 
 
 @router.get("/learning-path")
@@ -142,7 +136,10 @@ def learning_path(db: Session = Depends(get_db), user: User = Depends(get_curren
 @router.get("/listening")
 def listening(user: User = Depends(get_current_user)):
     allowed = {"A1": {"A1"}, "A2": {"A1", "A2"}, "B1": {"A1", "A2", "B1"}}[user.cefr_level]
-    return {"exercises": [item for item in LISTENING_EXERCISES[user.selected_language] if item["cefr"] in allowed]}
+    return {"exercises": [
+        {key: value for key, value in item.items() if key != "answer"}
+        for item in LISTENING_EXERCISES[user.selected_language] if item["cefr"] in allowed
+    ]}
 
 
 @router.post("/listening")
@@ -166,9 +163,9 @@ def submit_listening(payload: ListeningSubmission, db: Session = Depends(get_db)
         engagement_seconds=max(10, payload.playback_count * 8),
     ))
     update_mastery(db, user, user.selected_language, "listening", score)
-    user.xp += 10 if correct else 3
+    award_xp(user, 10 if correct else 3)
     db.commit()
-    return {"correct": correct, "score": score, "answer": exercise["answer"], "feedback": "Strong listening recall." if correct else "Replay slowly, then listen once without the transcript."}
+    return {"correct": correct, "score": score, "answer": exercise["answer"], "feedback": "Correct." if correct else f"The answer was: {exercise['answer']}."}
 
 
 def process_practice_job(job_id: str):
@@ -186,8 +183,7 @@ def process_practice_job(job_id: str):
         weak = [item["skill"] for item in sorted(mastery, key=lambda x: x["mastery"])[:2]]
         terms = [row.term for row in db.query(ReviewItem).filter(ReviewItem.user_id == user.id).order_by(ReviewItem.next_review_at).limit(8)]
         result = ai_service.generate_personalized_practice(user.selected_language, user.cefr_level, weak, terms)
-        if not result.get("exercises"):
-            raise RuntimeError(result.get("error", "No valid exercises returned"))
+        usage = result.pop("_usage", None)
         persisted = []
         for exercise in result["exercises"]:
             content_hash = hashlib.sha256(str(exercise).encode()).hexdigest()
@@ -198,9 +194,9 @@ def process_practice_job(job_id: str):
                     skill=exercise["skill"], cefr_level=user.cefr_level, content_hash=content_hash, payload=exercise,
                 )
                 db.add(row)
-            persisted.append({**exercise, "id": row.id})
+            persisted.append({key: value for key, value in exercise.items() if key != "answer"} | {"id": row.id, "type": "mcq"})
         result["exercises"] = persisted
-        record_usage(db, user.id, "personalized-practice", result.pop("_usage", None))
+        record_usage(db, user.id, "personalized-practice", usage)
         job.result = result
         job.status = "completed"
         job.completed_at = datetime.utcnow()
@@ -209,7 +205,8 @@ def process_practice_job(job_id: str):
         db.rollback()
         job = db.query(AIJob).filter(AIJob.id == job_id).first()
         if job:
-            job.error = type(exc).__name__
+            logger.exception("job_failed job_id=%s", job_id)
+            job.error = str(exc) if isinstance(exc, ai_service.AIUnavailable) else "Something went wrong while processing this. Please try again."
             job.status = "retrying" if job.attempts < job.max_attempts else "failed"
             db.commit()
     finally:
@@ -228,11 +225,11 @@ def process_pronunciation_job(job_id: str):
         db.commit()
         user = db.query(User).filter(User.id == job.user_id).first()
         audio_bytes = base64.b64decode(job.payload["audio_base64"])
-        transcript = ai_service.transcribe_audio(audio_bytes, job.payload["filename"])
+        transcript = ai_service.transcribe_audio(audio_bytes, job.payload["filename"], job.payload["language_code"])
         comparison = compare_words(job.payload["target"], str(transcript))
         score = comparison["score"]
         xp = 15 if score >= 80 else 8 if score >= 55 else 3
-        user.xp += xp
+        award_xp(user, xp)
         db.add(Interaction(
             user_id=user.id, language_code=job.payload["language_code"], interaction_type="pronunciation",
             skill="speaking", proficiency_snapshot=user.proficiency, task_complexity="adaptive",
@@ -256,7 +253,8 @@ def process_pronunciation_job(job_id: str):
         db.rollback()
         job = db.query(AIJob).filter(AIJob.id == job_id).first()
         if job:
-            job.error = type(exc).__name__
+            logger.exception("job_failed job_id=%s", job_id)
+            job.error = str(exc) if isinstance(exc, ai_service.AIUnavailable) else "Something went wrong while processing this. Please try again."
             job.status = "retrying" if job.attempts < job.max_attempts else "failed"
             db.commit()
     finally:
@@ -359,7 +357,7 @@ def submit_generated_exercise(
         Interaction.correct.is_(True),
     ).first()
     xp = (0 if prior_correct else 12) if correct else 2
-    user.xp += xp
+    award_xp(user, xp)
     db.add(Interaction(
         user_id=user.id, language_code=exercise.language_code, interaction_type="generated-exercise",
         skill=exercise.skill, proficiency_snapshot=user.proficiency, task_complexity=exercise.payload["complexity"],

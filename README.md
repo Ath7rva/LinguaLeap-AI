@@ -1,127 +1,77 @@
 # LinguaLeap AI
 
-LinguaLeap AI is an intelligent, interactive language-learning platform designed to feel like a personal tutor rather than a static lesson library. It focuses on English-to-Hindi learning and also includes German and Japanese paths.
+An AI tutor for Hindi, Japanese and German. Ask a question or write a sentence, get corrected, score your speaking, and review new words before you forget them.
 
-## What It Does
+**Live demo:** https://lingualeap-ai-eight.vercel.app (press "Try Hindi without an account", no signup)
 
-- AI tutor chat with corrections, romanization, cultural context, and learner-memory prompts
-- Multi-level lessons with grammar explanations, vocabulary, examples, prerequisites, and XP
-- Contextual translation with romanization and cultural notes
-- Microphone recording, Groq Whisper transcription, and pronunciation similarity scoring
-- Word-level pronunciation feedback for matched, missed, substituted, and extra words
-- Native Hindi, German, and Japanese listening clips with normal/slow playback and transcript-aware scoring
-- A1-A2-B1 placement, prerequisite paths, per-skill mastery, and explainable next-step recommendations
-- AI-generated practice based on weak skills and due vocabulary
-- MCQ and writing practice with immediate feedback
-- Simplified SM-2 spaced repetition with stored review dates, quality, interval, and difficulty
-- Progress, skill, retention, engagement, and pre/post assessment analytics
-- Optional, consent-based LLM/baseline and text/multimodal experiment assignment
-- Researcher-only aggregated analytics and anonymized CSV export
-- Learner data export, consent withdrawal, and account deletion
-- Rotating refresh sessions, email verification, password reset, session revocation, and researcher invitations
-- Versioned experiment protocols with frozen configurations and stable participant assignment
-- Confidence intervals, effect sizes, attrition, completion funnels, cohort counts, and data-quality warnings
-- Request IDs, security headers, optional Sentry, provider usage/cost tracking, caching, and rate limiting
+**API reference:** https://lingualeap-api.vercel.app/docs
 
-## Technology
+## Try this in two minutes
 
-- Frontend: React, TypeScript, Vite, Zustand, Axios
-- Backend: FastAPI, SQLAlchemy, Pydantic, JWT authentication
-- AI services: Groq-hosted language model and Whisper speech-to-text
-- Database: SQLite for local development; managed Neon PostgreSQL in production
-- Deployment: Vercel frontend and FastAPI serverless backend
-- Quality: Pytest, Vitest, Playwright, GitHub Actions, Dependabot, and Gitleaks
+1. Open the demo and go to Tutor. Send `मेरा किताब`. It should catch the gender mistake and save the word to your cards.
+2. Go to Practice, then Speaking. Record a phrase and see which words Whisper heard.
+3. Press "Write exercises for my weak spots". The model writes three questions and the server validates them before you see them.
+4. Open Progress. Only answers that can be right or wrong count towards your score.
 
-This project does not claim to use TensorFlow, PyTorch, MongoDB, Kubernetes, a custom-trained model, or independently validated accuracy. See [Implementation Reality](docs/IMPLEMENTATION_REALITY.md).
+## How it works
 
-## Project Report
+```
+React + TypeScript  >  FastAPI  >  PostgreSQL (Neon)
+                          |
+                          +>  Groq: chat model and Whisper speech to text
+```
 
-- [Implementation-aligned report (PDF)](docs/LinguaLeap_AI_Implementation_Aligned_Report.pdf)
-- [Editable implementation-aligned report (DOCX)](docs/LinguaLeap_AI_Implementation_Aligned_Report.docx)
+| Part | What it does |
+| --- | --- |
+| `frontend/src/pages/platform` | One file per screen: Today, Lessons, Tutor, Practice, Progress, Account |
+| `backend/app/services/ai.py` | Every model call. Output is validated with Pydantic before it is used |
+| `backend/app/services/spaced_repetition.py` | SM-2 scheduling for the memory cards |
+| `backend/app/services/pronunciation.py` | Compares the target phrase with the Whisper transcript, word by word (character by character for Japanese) |
+| `backend/app/services/placement.py` | Six question level check, graded on the server |
+| `backend/app/services/accounts.py` | Private demo workspaces that are deleted after 24 hours |
 
-The report is retained as a historical implementation-aligned artifact. Current application capabilities are documented in this README and [Implementation Reality](docs/IMPLEMENTATION_REALITY.md).
+## Decisions worth asking about
 
-## Research Data
+* **No invented answers.** If the AI provider fails, the API returns 503 and the page offers a retry. It never shows canned tutoring as if it were real.
+* **A list of models, not one.** Groq retired the model this project first used. The backend now tries each model in `GROQ_CHAT_MODELS` in order.
+* **Answers stay on the server.** Exercise, listening and placement endpoints never send the correct option to the browser.
+* **Honest scoring.** Reading a lesson, asking a question in English and using the translator do not raise your skill level.
+* **Refresh token rotation.** Refresh tokens are stored hashed, used once and then replaced.
+* **Cold starts.** Migrations are skipped when the schema is already current, because Alembic was slowing down every serverless start.
 
-Primary experiment metrics are computed from stored, consented, non-simulated interactions. Demo records are marked `is_simulated`, displayed separately from observed results, and labeled in CSV exports. A small sample size should be treated as a product demonstration, not evidence of effectiveness.
+## Limits
 
-The recorded moderator fields include proficiency, language, skill, task complexity, modality, feedback strategy, engagement duration, experiment group, delivery group, and optional pre/post-test scores.
+* Pronunciation scoring compares transcripts. It does not analyse the sound itself.
+* The placement check is a quick product feature, not an accredited CEFR exam.
+* Rate limits are kept in memory unless `REDIS_URL` is set, so each server instance counts separately.
+* The project uses hosted models. It does not train or fine tune its own.
 
-## Local Setup
+More detail, including the optional learning study, is in [Implementation Reality](docs/IMPLEMENTATION_REALITY.md). The [project report](docs/LinguaLeap_AI_Implementation_Aligned_Report.pdf) is kept as a record of the first version.
+
+## Run it locally
 
 Backend:
 
-```powershell
+```bash
 cd backend
-Copy-Item .env.example .env
-python -m pip install -r requirements.txt
-python -m alembic upgrade head
-python -m uvicorn app.main:app --reload --port 8000
+cp .env.example .env        # add your GROQ_API_KEY
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
 ```
 
 Frontend:
 
-```powershell
+```bash
 cd frontend
-Copy-Item .env.example .env.local
-npm.cmd install
-npm.cmd run dev
+npm install
+npm run dev                 # http://localhost:5173, proxies /api to port 8000
 ```
 
-Open http://localhost:5173.
+## Tests
 
-## Environment
-
-Backend:
-
-```env
-GROQ_API_KEY=your_key
-SECRET_KEY=use_a_long_random_value
-DATABASE_URL=postgresql://user:password@host/database?sslmode=require
-FRONTEND_URL=http://localhost:5173
-SEED_DEMO_DATA=false
-RESEARCHER_ACCESS_CODE=choose_a_private_code
-ENVIRONMENT=development
-REDIS_URL=
-SENTRY_DSN=
-EMAIL_DELIVERY_MODE=console
-RESEND_API_KEY=
-EMAIL_FROM=LinguaLeap AI <onboarding@resend.dev>
-RATE_LIMIT_PER_MINUTE=60
-AI_RATE_LIMIT_PER_MINUTE=12
+```bash
+cd backend && python -m pytest -q
+cd frontend && npm test && npm run test:e2e
 ```
 
-Frontend:
-
-```env
-VITE_API_BASE_URL=http://localhost:8000
-```
-
-The production backend is connected to managed Neon PostgreSQL through Vercel Marketplace. Its pooled `DATABASE_URL` is injected as an encrypted environment variable, and Alembic applies the versioned schema during application startup.
-
-`REDIS_URL` is optional. When configured, shared caching and rate-limit counters use Redis. Without it, the application uses a process-local fallback suitable for development but not globally consistent across serverless instances.
-
-Slow personalized-practice and pronunciation operations use durable database job records, idempotency keys, retries, and client polling. On Vercel, work is launched opportunistically through FastAPI background tasks rather than claiming a permanently running worker.
-
-## Verification
-
-```powershell
-cd backend
-python -m pytest -q
-
-cd ..\frontend
-npm.cmd run test
-npm.cmd run build
-npm.cmd run test:e2e
-npm.cmd audit --audit-level=high
-```
-
-The backend suite covers refresh-token rotation, verification and reset flows, placement/mastery, listening, asynchronous pronunciation, generated-practice validation, invitations, frozen experiment assignment, research-quality warnings, authentication, lesson prerequisites, XP duplication, analytics, authorization, anonymized exports, consent withdrawal, and spaced repetition.
-
-## Live URLs
-
-- App: https://lingualeap-ai-eight.vercel.app
-- API: https://lingualeap-api.vercel.app
-- Health: https://lingualeap-api.vercel.app/health
-
-New researcher accounts should use expiring invitations issued from the researcher console. `RESEARCHER_ACCESS_CODE` remains only as a bootstrap compatibility mechanism for the first administrator.
+The browser tests run the real API and cover the demo, exercises, lesson unlocking, sign in errors and phone layout. GitHub Actions runs everything on each push.

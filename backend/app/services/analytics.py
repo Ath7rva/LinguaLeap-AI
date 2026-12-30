@@ -1,11 +1,21 @@
 from collections import defaultdict
+from datetime import datetime, timedelta
 from statistics import mean
 
-from app.models import Interaction, ReviewItem, User
+from app.models import Interaction, User
 
 
 def mean_or_zero(values):
     return round(mean(values), 1) if values else 0
+
+
+# Only activities with a right or wrong answer count towards scores. Reading a lesson,
+# asking the tutor a question or using the translator proves nothing about ability.
+SCORED_TYPES = {"exercise", "generated-exercise", "listening", "pronunciation", "review", "tutor"}
+
+
+def scored(interactions):
+    return [item for item in interactions if item.interaction_type in SCORED_TYPES]
 
 
 def interaction_metrics(interactions):
@@ -31,27 +41,26 @@ def grouped_metrics(interactions, field, allowed_values):
     }
 
 
-def observed_retention(interactions, review_items):
-    review_scores = [
-        item.last_quality * 20 for item in review_items if item.last_quality is not None
-    ]
-    exercise_scores = [
-        item.score for item in interactions if item.interaction_type in {"exercise", "review"}
-    ]
-    observations = exercise_scores + review_scores
-    if not observations:
-        return []
-    bucket_size = max(1, (len(observations) + 4) // 5)
-    return [
-        round(mean(observations[index:index + bucket_size]))
-        for index in range(0, len(observations), bucket_size)
-    ][:5]
+def daily_activity(interactions, days: int = 7):
+    """Real activity per UTC day, oldest first, including the empty days."""
+    today = datetime.utcnow().date()
+    rows = []
+    for offset in range(days - 1, -1, -1):
+        day = today - timedelta(days=offset)
+        items = [item for item in interactions if item.created_at and item.created_at.date() == day]
+        graded = scored(items)
+        rows.append({
+            "date": day.isoformat(),
+            "activities": len(items),
+            "average_score": round(mean(item.score for item in graded)) if graded else None,
+        })
+    return rows
 
 
 def skill_metrics(interactions):
     grouped = defaultdict(list)
     for item in interactions:
-        grouped[item.skill].append(item.score)
+        grouped["vocabulary" if item.skill == "vocabulary-recall" else item.skill].append(item.score)
     return [{"skill": skill, "score": round(mean(scores)), "n": len(scores)} for skill, scores in grouped.items()]
 
 
