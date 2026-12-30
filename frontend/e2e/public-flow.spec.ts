@@ -7,11 +7,11 @@ async function openDemo(page: Page, language = 'Hindi') {
   await expect(page.getByRole('heading', { level: 1 })).toContainText(`${language} today`)
 }
 
-test('one click opens a demo with sample progress', async ({ page }) => {
+test('one click opens an empty demo', async ({ page }) => {
   await openDemo(page)
-  await expect(page.getByText('Demo workspace with sample activity')).toBeVisible()
+  await expect(page.getByText('Demo workspace. Data')).toBeVisible()
   await page.getByRole('link', { name: 'Progress' }).click()
-  await expect(page.getByText('Includes sample activity')).toBeVisible()
+  await expect(page.getByText('None yet')).toBeVisible()
 })
 
 test('exercises are graded and the score is shown at the end', async ({ page }) => {
@@ -28,9 +28,9 @@ test('exercises are graded and the score is shown at the end', async ({ page }) 
 test('a finished lesson unlocks the next one', async ({ page }) => {
   await openDemo(page, 'German')
   await page.getByRole('link', { name: 'Lessons' }).click()
-  await page.getByRole('button', { name: /^Daily Routine/ }).click()
+  await page.getByRole('button', { name: /^Greetings and Articles/ }).click()
   await page.getByRole('button', { name: /Finish lesson/ }).click()
-  await expect(page.getByRole('button', { name: /^Routine Dialogue/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^Foundation Recall/ })).toBeEnabled()
 })
 
 test('a wrong password shows a readable error and keeps the form', async ({ page }) => {

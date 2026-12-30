@@ -100,7 +100,7 @@ export default function PlatformPage() {
           <NavLink to="/app/account" className="account-link" aria-label="Account"><Settings size={19} /></NavLink>
         </header>
 
-        {user.is_guest ? <p className="guest-bar">Demo workspace with sample activity. Data is removed after 24 hours.</p> : null}
+        {user.is_guest ? <p className="guest-bar">Demo workspace. Data is removed after 24 hours.</p> : null}
         {error ? <ErrorNote message={error} onRetry={refresh} /> : null}
         {!dashboard ? (error ? null : <Loading label="Loading your workspace" />) : (
           <main key={`${section}-${dashboard.language.code}`}>

@@ -16,7 +16,7 @@ def award_xp(user: User, amount: int):
     gap = (today - last).days
     if gap == 1:
         user.streak += 1
-    elif gap > 1:
+    elif gap > 1 or not user.streak:
         user.streak = 1
     user.last_active = datetime.utcnow()
     user.xp += amount

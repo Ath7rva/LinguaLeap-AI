@@ -41,4 +41,4 @@ Invited researchers can define experiments, assign consenting learners to groups
 
 ## Demo workspaces
 
-Each demo visitor receives an isolated account with sample activity. The account and its data are removed after 24 hours.
+Each demo visitor receives an isolated, empty account. The account and its data are removed after 24 hours.

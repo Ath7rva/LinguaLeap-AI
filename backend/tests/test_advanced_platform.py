@@ -190,10 +190,10 @@ def test_guest_gets_isolated_workspace_and_cannot_use_password_login(client):
     assert guest["is_guest"] is True and guest["id"] != second.json()["user"]["id"]
     headers = auth_headers(first.json())
     dashboard = client.get("/platform/bootstrap", headers=headers).json()["dashboard"]
-    assert dashboard["metrics"]["completed_lessons"] == 2
-    assert dashboard["metrics"]["due_reviews"] > 0
-    analytics = client.get("/platform/analytics", headers=headers).json()
-    assert analytics["includes_sample_data"] is True
+    assert (guest["xp"], guest["streak"], guest["cefr_level"]) == (0, 0, "A1")
+    assert dashboard["metrics"]["total_interactions"] == dashboard["metrics"]["completed_lessons"] == 0
+    client.post("/platform/exercises/submit", headers=headers, json={"exercise_id": "ja-mcq-hello", "answer": "こんにちは"})
+    assert client.get("/auth/me", headers=headers).json()["streak"] == 1
     assert client.post("/auth/login", data={"username": guest["email"], "password": "!"}).status_code == 401
     assert client.delete("/platform/account", headers=headers).status_code == 204
 
@@ -293,6 +293,7 @@ def test_personalised_practice_only_reuses_words_from_the_selected_language(clie
     token = client.post("/auth/guest", json={"language_code": "hi"}).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     monkeypatch.setattr(ai, "generate_personalized_practice", fake_practice)
+    client.post("/platform/exercises/submit", headers=headers, json={"exercise_id": "hi-fill-thanks", "answer": "wrong"})
     client.post("/advanced/practice-jobs", headers=headers, json={"idempotency_key": "language-hi"})
     client.post("/platform/language", headers=headers, json={"language_code": "ja"})
     client.post("/advanced/practice-jobs", headers=headers, json={"idempotency_key": "language-ja"})

@@ -447,7 +447,6 @@ def analytics(db: Session = Depends(get_db), user: User = Depends(get_current_us
         "metrics": stats_for(db, user),
         "correct": sum(1 for item in graded if item.correct),
         "incorrect": sum(1 for item in graded if not item.correct),
-        "includes_sample_data": any(item.is_simulated for item in interactions),
         "daily_activity": daily_activity(interactions),
         "skill_scores": skill_metrics(graded),
         "mastery": mastery_snapshot(db, user),

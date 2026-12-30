@@ -64,7 +64,7 @@ export default function LandingPage() {
             <button type="button" className="button large" disabled={!!guest.starting} onClick={() => guest.start(code)}>
               {guest.starting ? <><Loader2 className="spin" size={18} /> Setting up your workspace</> : `Try the ${LANGUAGE_META[code].name} demo`}
             </button>
-            <p className="fine">Demo workspace with sample activity. No account required.</p>
+            <p className="fine">No account required.</p>
             {guest.error ? <ErrorNote message={guest.error} onRetry={() => guest.start(code)} /> : null}
           </div>
           <img className="hero-art" src="/language-portal-hero.webp" width="1100" height="1100" alt="A glass ring of speech bubbles carrying Hindi, Japanese and German letters" />

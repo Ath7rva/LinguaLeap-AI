@@ -94,7 +94,6 @@ export interface Analytics {
   metrics: Dashboard['metrics']
   correct: number
   incorrect: number
-  includes_sample_data: boolean
   daily_activity: { date: string; activities: number; average_score: number | null }[]
   skill_scores: { skill: string; score: number; n: number }[]
   mastery: Mastery[]

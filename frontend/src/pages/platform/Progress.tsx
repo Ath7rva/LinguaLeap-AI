@@ -16,7 +16,6 @@ export default function Progress() {
   return (
     <div className="progress">
       <h1>Progress</h1>
-      {data.includes_sample_data ? <p className="fine">Includes sample activity. New practice is added to these results.</p> : null}
       <dl className="figures">
         <div><dt>Accuracy</dt><dd>{metrics.scored_activities ? `${Math.round(metrics.accuracy)}%` : 'None yet'}</dd><span>{data.correct} right, {data.incorrect} to revisit</span></div>
         <div><dt>Lessons done</dt><dd>{metrics.completed_lessons} of {metrics.total_lessons}</dd><span>in this language</span></div>

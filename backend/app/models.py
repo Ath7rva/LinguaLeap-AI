@@ -28,7 +28,7 @@ class User(Base):
     pre_test_score = Column(Float)
     post_test_score = Column(Float)
     xp = Column(Integer, default=0, nullable=False)
-    streak = Column(Integer, default=1, nullable=False)
+    streak = Column(Integer, default=0, nullable=False)
     last_active = Column(DateTime, server_default=func.now())
     created_at = Column(DateTime, server_default=func.now())
 
