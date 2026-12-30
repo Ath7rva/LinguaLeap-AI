@@ -1,6 +1,8 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from pathlib import Path
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker
@@ -37,6 +39,18 @@ def create_tables():
     Base.metadata.create_all(bind=engine)
 
 
+def migrations_are_current(config: Config) -> bool:
+    """One cheap query. Running Alembic on every serverless cold start cost seconds."""
+    head = ScriptDirectory.from_config(config).get_current_head()
+    try:
+        with engine.connect() as connection:
+            return connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == head
+    except SQLAlchemyError:
+        return False
+
+
 def run_migrations():
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
-    command.upgrade(config, "head")
+    config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "migrations"))
+    if not migrations_are_current(config):
+        command.upgrade(config, "head")

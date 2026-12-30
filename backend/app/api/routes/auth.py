@@ -15,6 +15,7 @@ from app.core.config import get_settings
 from app.database import get_db
 from app.models import AuditLog, MemoryProfile, OneTimeToken, RefreshSession, ResearcherInvitation, User
 from app.services.rate_limit import enforce_rate_limit
+from app.services.accounts import GUEST_DOMAIN, create_guest, is_guest, remove_expired_guests
 from app.services.email import send_transactional_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -32,6 +33,10 @@ class RegisterRequest(BaseModel):
     researcher_access_code: str = ""
     invitation_token: str = ""
     selected_language: str = "hi"
+
+
+class GuestRequest(BaseModel):
+    language_code: str = "hi"
 
 
 class TokenRequest(BaseModel):
@@ -82,6 +87,7 @@ def serialize_user(user: User):
         "name": user.name,
         "email": user.email,
         "role": user.role,
+        "is_guest": is_guest(user),
         "email_verified": user.email_verified,
         "proficiency": user.proficiency,
         "cefr_level": user.cefr_level,
@@ -141,7 +147,11 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         raise HTTPException(status_code=422, detail="Password must be at least 8 characters")
     if "@" not in payload.email or payload.email.startswith("@") or payload.email.endswith("@"):
         raise HTTPException(status_code=422, detail="Enter a valid email address")
-    if db.query(User).filter(User.email == payload.email.lower()).first():
+    if payload.email.lower().strip().endswith(GUEST_DOMAIN):
+        raise HTTPException(status_code=422, detail="Enter a valid email address")
+    if not payload.name.strip():
+        raise HTTPException(status_code=422, detail="Enter your name")
+    if db.query(User).filter(User.email == payload.email.lower().strip()).first():
         raise HTTPException(status_code=409, detail="Email already registered")
 
     email = payload.email.lower().strip()
@@ -211,11 +221,28 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     return response
 
 
+@router.post("/guest", status_code=201)
+def guest(payload: GuestRequest, request: Request, db: Session = Depends(get_db)):
+    """One click demo. Every visitor gets an isolated workspace that is removed after a day."""
+    enforce_rate_limit(request, "auth-guest", limit=10)
+    if payload.language_code not in {"hi", "de", "ja"}:
+        raise HTTPException(status_code=422, detail="Unsupported language")
+    remove_expired_guests(db)
+    user = create_guest(db, payload.language_code)
+    return token_response(db, user, request)
+
+
+@router.get("/options")
+def auth_options():
+    """Lets the client hide password recovery when no email provider is configured."""
+    return {"password_reset": email_delivery_available() or settings.environment != "production"}
+
+
 @router.post("/login")
 def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     enforce_rate_limit(request, "auth-login", limit=12)
     user = db.query(User).filter(User.email == form_data.username.lower().strip()).first()
-    if not user or not verify_password(form_data.password, user.password_hash):
+    if not user or is_guest(user) or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",

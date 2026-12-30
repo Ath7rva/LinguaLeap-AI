@@ -1,56 +1,29 @@
+export type LanguageCode = 'hi' | 'de' | 'ja'
+
 export interface User {
   id: number
   name: string
   email: string
   role: 'learner' | 'researcher'
+  is_guest: boolean
   email_verified: boolean
   proficiency: string
   cefr_level: string
   placement_score: number | null
   learning_goal: string
-  selected_language: string
+  selected_language: LanguageCode
   anonymous_id: string
-  experiment_group: string
-  delivery_group: string
   research_consent: boolean
-  pre_test_score: number | null
-  post_test_score: number | null
   xp: number
   streak: number
 }
 
 export interface Language {
-  code: string
-  short: string
+  code: LanguageCode
   name: string
   native: string
   script: string
   description: string
-  accent: string
-}
-
-export interface DashboardData {
-  metrics: {
-    total_interactions: number
-    accuracy: number
-    average_score: number
-    completed_lessons: number
-    engagement: number
-    effectiveness: number
-    due_reviews: number
-  }
-  language: Language
-  level: string
-  next_lesson: Lesson
-  daily_word: { word: string; romanization: string; meaning: string }
-  challenge: { title: string; description: string; reward: number }
-  adaptive_recommendation: {
-    action: { type: string; target: string; title: string }
-    reason: string
-    weakest_skill: { skill: string; mastery: number; attempts: number }
-    cefr_level: string
-  }
-  mastery: { skill: string; mastery: number; attempts: number }[]
 }
 
 export interface Lesson {
@@ -59,13 +32,12 @@ export interface Lesson {
   title: string
   xp: number
   tags: string[]
+  objective: string
+  explanation: string
+  examples: { target: string; romanization: string; meaning: string }[]
+  vocabulary: { term: string; romanization: string; meaning: string }[]
+  prerequisite: string | null
   completed?: boolean
-  score?: number
-  objective?: string
-  explanation?: string
-  examples?: { target: string; romanization: string; meaning: string }[]
-  vocabulary?: { term: string; romanization: string; meaning: string }[]
-  prerequisite?: string | null
 }
 
 export interface CurriculumLevel {
@@ -73,8 +45,32 @@ export interface CurriculumLevel {
   cefr: string
   title: string
   description: string
-  completed_count: number
   lessons: Lesson[]
+  completed_count: number
+}
+
+export interface Mastery {
+  skill: string
+  mastery: number
+  attempts: number
+}
+
+export interface Dashboard {
+  metrics: {
+    total_interactions: number
+    scored_activities: number
+    accuracy: number
+    average_score: number
+    completed_lessons: number
+    total_lessons: number
+    due_reviews: number
+  }
+  level: string
+  language: Language
+  mastery: Mastery[]
+  daily_word: { word: string; romanization: string; meaning: string }
+  daily_goal: { target: number; done: number }
+  adaptive_recommendation: { action: { type: 'review' | 'practice' | 'lesson'; target: string; title: string }; reason: string }
 }
 
 export interface Exercise {
@@ -82,16 +78,7 @@ export interface Exercise {
   type: 'mcq' | 'fill'
   prompt: string
   options?: string[]
-  answer: string
   skill: string
-  complexity: string
-}
-
-export interface ChatMessage {
-  role: 'user' | 'assistant'
-  content: string
-  correction?: string
-  xp_awarded?: number
 }
 
 export interface ReviewItem {
@@ -99,7 +86,16 @@ export interface ReviewItem {
   term: string
   translation: string
   interval_days: number
-  repetition: number
   next_review_at: string
   due: boolean
+}
+
+export interface Analytics {
+  metrics: Dashboard['metrics']
+  correct: number
+  incorrect: number
+  includes_sample_data: boolean
+  daily_activity: { date: string; activities: number; average_score: number | null }[]
+  skill_scores: { skill: string; score: number; n: number }[]
+  mastery: Mastery[]
 }

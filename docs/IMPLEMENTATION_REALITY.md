@@ -8,7 +8,9 @@ This document keeps the college report, resume discussion, and application behav
 - FastAPI REST API
 - SQLAlchemy persistence
 - JWT authentication with bcrypt password hashes
-- Groq-hosted LLM tutor and translation
+- Groq-hosted LLM tutor and translation, with an ordered list of models so one retired model does not take the tutor down
+- Private demo workspaces with sample activity marked `is_simulated`, deleted after 24 hours
+- A 503 with a retry option when the AI provider fails, never a canned lesson
 - Groq Whisper speech-to-text
 - Rule-based pronunciation similarity score
 - Multi-level Hindi, German, and Japanese lesson content

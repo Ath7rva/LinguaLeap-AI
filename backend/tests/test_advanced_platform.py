@@ -1,4 +1,10 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
 from app.services import ai
+from app.services.placement import PLACEMENT
 from app.services.pronunciation import compare_words
 from tests.conftest import register
 
@@ -44,19 +50,43 @@ def test_registration_preserves_selected_language(client):
     assert response.json()["user"]["selected_language"] == "de"
 
 
+def placement_answers(language, wrong=()):
+    return {item["id"]: "wrong" if item["id"] in wrong else item["answer"] for item in PLACEMENT[language]}
+
+
 def test_placement_sets_cefr_and_mastery(client):
     data = register(client, "placement@example.com", consent=False)
-    response = client.post("/advanced/placement", headers=auth_headers(data), json={"answers": {
-        "meaning": "hello",
-        "order": "correct",
-        "listen": "partly",
-        "write": "complete",
-    }})
+    response = client.post("/advanced/placement", headers=auth_headers(data), json={"answers": placement_answers("hi")})
     assert response.status_code == 200
     assert response.json()["cefr_level"] == "B1"
     path = client.get("/advanced/learning-path", headers=auth_headers(data)).json()
-    assert any(item["attempts"] == 1 for item in path["mastery"])
+    assert any(item["attempts"] for item in path["mastery"])
     assert path["recommendation"]["reason"]
+
+
+def test_placement_requires_lower_levels_first(client):
+    data = register(client, "placement2@example.com", consent=False)
+    result = client.post("/advanced/placement", headers=auth_headers(data), json={
+        "answers": placement_answers("hi", wrong=("hi-p3",)),
+    }).json()
+    assert result["cefr_level"] == "A1"
+    assert result["score"] == 83
+
+
+def test_every_placement_answer_is_one_of_its_options():
+    for items in PLACEMENT.values():
+        for item in items:
+            assert item["options"].count(item["answer"]) == 1
+
+
+def test_questions_never_leak_their_answers(client):
+    headers = auth_headers(register(client, "leak@example.com", consent=False))
+    listings = [
+        client.get("/platform/exercises", headers=headers).json()["exercises"],
+        client.get("/advanced/listening", headers=headers).json()["exercises"],
+        client.get("/advanced/placement", headers=headers).json()["questions"],
+    ]
+    assert all(items and all("answer" not in item for item in items) for items in listings)
 
 
 def test_listening_attempt_updates_mastery(client):
@@ -101,44 +131,81 @@ def test_async_pronunciation_job_returns_word_feedback(client, monkeypatch):
     assert job["result"]["word_feedback"]
 
 
-def test_personalized_practice_schema_has_safe_fallback(monkeypatch):
+def fake_completion(content):
+    message = SimpleNamespace(message=SimpleNamespace(content=json.dumps(content)))
+    return SimpleNamespace(choices=[message], usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5))
+
+
+def test_tutor_failure_is_an_honest_503_and_changes_nothing(client, monkeypatch):
     monkeypatch.setattr(ai.settings, "groq_api_key", "")
-    result = ai.generate_personalized_practice("de", "A1", ["grammar"], ["das Buch"])
-    assert len(result["exercises"]) >= 2
-    assert all(item["answer"] for item in result["exercises"])
-    assert result["fallback"] is True
-    assert result["exercises"][0]["skill"] == "grammar"
-    assert "sentence" in result["exercises"][0]["prompt"].lower()
+    headers = auth_headers(register(client, "tutor-down@example.com", consent=False))
+    response = client.post("/platform/tutor", headers=headers, json={"message": "Hallo", "language_code": "de"})
+    assert response.status_code == 503
+    bootstrap = client.get("/platform/bootstrap", headers=headers).json()
+    assert bootstrap["user"]["xp"] == 0
+    assert bootstrap["dashboard"]["metrics"]["total_interactions"] == 0
 
 
-def test_tutor_fallback_awards_no_xp_or_mastery(client, monkeypatch):
-    monkeypatch.setattr(ai.settings, "groq_api_key", "")
-    data = register(client, "fallback-tutor@example.com", consent=False)
-    response = client.post("/platform/tutor", headers=auth_headers(data), json={
-        "message": "Is this sentence correct?",
-        "language_code": "de",
-        "skill": "grammar",
-        "engagement_seconds": 20,
-    })
-    assert response.status_code == 200
-    assert response.json()["fallback"] is True
-    assert response.json()["xp_awarded"] == 0
-    assert response.json()["total_xp"] == 0
-
-
-def test_personalized_practice_provider_failure_has_usable_fallback(monkeypatch):
+def test_tutor_moves_to_next_model_when_one_is_retired(client, monkeypatch):
     monkeypatch.setattr(ai.settings, "groq_api_key", "configured")
-    monkeypatch.setattr(ai, "get_json", lambda _key: None)
-    monkeypatch.setattr(ai, "set_json", lambda *_args: None)
+    used = []
 
-    def provider_failure(**_kwargs):
-        raise RuntimeError("provider unavailable")
+    def create(**kwargs):
+        used.append(kwargs["model"])
+        if len(used) == 1:
+            raise RuntimeError("model_decommissioned")
+        return fake_completion({"reply": "Sehr gut!", "attempt_score": 90, "vocab_term": "gut", "vocab_meaning": "good"})
 
-    monkeypatch.setattr(ai.client.chat.completions, "create", provider_failure)
-    result = ai.generate_personalized_practice("de", "A1", ["grammar"], ["das Buch"])
-    assert len(result["exercises"]) >= 2
-    assert result["fallback"] is True
-    assert result["fallback_reason"] == "RuntimeError"
+    monkeypatch.setattr(ai.client.chat.completions, "create", create)
+    headers = auth_headers(register(client, "retired@example.com", consent=False))
+    response = client.post("/platform/tutor", headers=headers, json={"message": "Mir geht es gut", "language_code": "de"})
+    assert response.status_code == 200
+    assert used == ai.CHAT_MODELS[:2]
+    assert response.json()["xp_awarded"] == 10
+
+
+def test_asking_a_question_in_english_is_not_scored(client, monkeypatch):
+    monkeypatch.setattr(ai.settings, "groq_api_key", "configured")
+    monkeypatch.setattr(ai.client.chat.completions, "create", lambda **_k: fake_completion({"reply": "Say Hallo.", "attempt_score": None}))
+    headers = auth_headers(register(client, "english@example.com", consent=False))
+    body = client.post("/platform/tutor", headers=headers, json={"message": "How do I say hi?", "language_code": "de"}).json()
+    assert body["score"] is None and body["xp_awarded"] == 0
+    metrics = client.get("/platform/analytics", headers=headers).json()["metrics"]
+    assert metrics["total_interactions"] == 1 and metrics["scored_activities"] == 0
+
+
+def test_generated_practice_rejects_an_answer_outside_the_options(monkeypatch):
+    monkeypatch.setattr(ai.settings, "groq_api_key", "configured")
+    bad = {"prompt": "Pick one", "options": ["a", "b", "c"], "answer": "z", "explanation": "x", "skill": "grammar"}
+    monkeypatch.setattr(ai.client.chat.completions, "create", lambda **_k: fake_completion({"exercises": [bad, bad]}))
+    with pytest.raises(ai.AIUnavailable):
+        ai.generate_personalized_practice("de", "A1", ["grammar"], [])
+
+
+def test_guest_gets_isolated_workspace_and_cannot_use_password_login(client):
+    first = client.post("/auth/guest", json={"language_code": "ja"})
+    second = client.post("/auth/guest", json={"language_code": "ja"})
+    assert first.status_code == second.status_code == 201
+    guest = first.json()["user"]
+    assert guest["is_guest"] is True and guest["id"] != second.json()["user"]["id"]
+    headers = auth_headers(first.json())
+    dashboard = client.get("/platform/bootstrap", headers=headers).json()["dashboard"]
+    assert dashboard["metrics"]["completed_lessons"] == 2
+    assert dashboard["metrics"]["due_reviews"] > 0
+    analytics = client.get("/platform/analytics", headers=headers).json()
+    assert analytics["includes_sample_data"] is True
+    assert client.post("/auth/login", data={"username": guest["email"], "password": "!"}).status_code == 401
+    assert client.delete("/platform/account", headers=headers).status_code == 204
+
+
+def test_romanized_answers_are_accepted(client, learner):
+    _, headers = learner
+    body = client.post("/platform/exercises/submit", headers=headers, json={"exercise_id": "hi-fill-thanks", "answer": " Dhanyavaad "}).json()
+    assert body["correct"] is True
+
+
+def test_japanese_pronunciation_is_scored_by_character():
+    assert 50 < compare_words("駅はどこですか。", "駅はどこ").get("score") < 100
 
 
 def test_account_deletion_removes_advanced_records(client):

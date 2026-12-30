@@ -1,38 +1,31 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+
 import { User } from '../types'
 
 interface AuthState {
   user: User | null
-  token: string | null
-  refreshToken: string | null
-  setAuth: (user: User, token: string, refreshToken?: string) => void
-  updateXP: (xp: number) => void
+  signIn: (user: User, token: string, refreshToken: string) => void
+  setUser: (user: User) => void
   logout: () => void
 }
 
+// Tokens live only in localStorage, written here and by the refresh logic in lib/api.ts.
+// Keeping a second copy in this store used to overwrite a fresh token with an expired one.
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       user: null,
-      token: null,
-      refreshToken: null,
-
-      setAuth: (user, token, refreshToken) => {
+      signIn: (user, token, refreshToken) => {
         localStorage.setItem('token', token)
-        if (refreshToken) localStorage.setItem('refresh_token', refreshToken)
-        set((state) => ({ user, token, refreshToken: refreshToken || state.refreshToken }))
+        localStorage.setItem('refresh_token', refreshToken)
+        set({ user })
       },
-
-      updateXP: (xp) =>
-        set((state) => ({
-          user: state.user ? { ...state.user, xp } : null,
-        })),
-
+      setUser: (user) => set({ user }),
       logout: () => {
         localStorage.removeItem('token')
         localStorage.removeItem('refresh_token')
-        set({ user: null, token: null, refreshToken: null })
+        set({ user: null })
       },
     }),
     { name: 'lingualeap-auth' }

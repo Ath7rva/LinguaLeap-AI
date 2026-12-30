@@ -9,12 +9,17 @@ CEFR_ORDER = ["A1", "A2", "B1"]
 SKILLS = ["vocabulary", "grammar", "listening", "speaking", "writing", "translation"]
 
 
-def cefr_from_placement(score: float) -> str:
-    if score >= 75:
-        return "B1"
-    if score >= 45:
-        return "A2"
-    return "A1"
+def award_xp(user: User, amount: int):
+    """Add XP and keep the streak honest: consecutive UTC days with real activity."""
+    today = datetime.utcnow().date()
+    last = user.last_active.date() if user.last_active else today
+    gap = (today - last).days
+    if gap == 1:
+        user.streak += 1
+    elif gap > 1:
+        user.streak = 1
+    user.last_active = datetime.utcnow()
+    user.xp += amount
 
 
 def update_mastery(db: Session, user: User, language_code: str, skill: str, score: float):
@@ -30,6 +35,7 @@ def update_mastery(db: Session, user: User, language_code: str, skill: str, scor
             mastery=0.0, attempts=0, correct_attempts=0,
         )
         db.add(row)
+        db.flush()  # sessions do not autoflush, so a second update must find this row
     row.attempts += 1
     row.correct_attempts += int(score >= 70)
     recent_weight = 0.35
@@ -70,16 +76,16 @@ def recommendation(db: Session, user: User):
     ).count()
     if due:
         action = {"type": "review", "target": "spaced-review", "title": "Review due vocabulary"}
-        reason = f"{due} memory items are due; retrieval practice has the highest immediate priority."
+        reason = f"{due} {'card is' if due == 1 else 'cards are'} due today. Recalling a word just before you forget it is what makes it stick."
     elif weakest["attempts"] and weakest["mastery"] < 70:
         action = {"type": "practice", "target": weakest["skill"], "title": f"Strengthen {weakest['skill']}"}
-        reason = f"{weakest['skill'].title()} is your lowest measured skill at {weakest['mastery']}% mastery."
+        reason = f"{weakest['skill'].title()} is your weakest skill so far, at {weakest['mastery']:.0f}%."
     elif next_lesson:
         action = {"type": "lesson", "target": next_lesson["id"], "title": next_lesson["title"]}
-        reason = "Your prerequisites are complete and this is the next lesson in the CEFR path."
+        reason = "This is the next lesson on your path."
     else:
         action = {"type": "practice", "target": "conversation", "title": "Conversation challenge"}
-        reason = "Your current path is complete; mixed retrieval will maintain fluency."
+        reason = "You finished every lesson. Keep it alive by talking to the tutor."
     return {"action": action, "reason": reason, "weakest_skill": weakest, "cefr_level": user.cefr_level}
 
 

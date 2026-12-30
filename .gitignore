@@ -36,3 +36,4 @@ docs/report_render/
 # OS
 .DS_Store
 Thumbs.db
+e2e.db
