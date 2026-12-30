@@ -271,3 +271,13 @@ def test_markdown_marks_are_removed_from_tutor_replies():
 def test_api_docs_are_not_blocked_by_the_security_policy(client):
     assert "content-security-policy" not in client.get("/docs").headers
     assert "content-security-policy" in client.get("/health").headers
+
+
+def test_exercises_that_reveal_their_answer_are_dropped():
+    def item(prompt, answer):
+        return {"prompt": prompt, "options": [answer, "x1", "x2", "x3"], "answer": answer, "explanation": "Because.", "skill": "vocabulary"}
+
+    good = [item("How do you say hello?", "नमस्ते"), item("Choose the article for Tisch.", "der")]
+    leaking = [item("Translate hello (नमस्ते).", "नमस्ते"), item("Is it der or die?", "der")]
+    payload = ai.GeneratedPracticePayload(exercises=leaking + good)
+    assert [entry.prompt for entry in payload.exercises] == [entry["prompt"] for entry in good]

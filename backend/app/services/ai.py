@@ -79,8 +79,23 @@ class GeneratedExercisePayload(BaseModel):
         return self
 
 
+def _reveals_answer(prompt: str, answer: str) -> bool:
+    """True when the answer is written in the prompt as a whole word or phrase."""
+    answer = answer.strip(" .?!।。").casefold()
+    if answer.isascii() or "\u00c0" <= answer[:1] <= "\u024f":
+        return re.search(rf"(?<!\w){re.escape(answer)}(?!\w)", prompt.casefold()) is not None
+    return answer in prompt.casefold()
+
+
 class GeneratedPracticePayload(BaseModel):
-    exercises: list[GeneratedExercisePayload] = Field(min_length=2, max_length=5)
+    exercises: list[GeneratedExercisePayload] = Field(min_length=2, max_length=6)
+
+    @model_validator(mode="after")
+    def drop_prompts_that_reveal_the_answer(self):
+        self.exercises = [item for item in self.exercises if not _reveals_answer(item.prompt, item.answer)][:3]
+        if len(self.exercises) < 2:
+            raise ValueError("too many prompts contain their own answer")
+        return self
 
 
 def _parse_json(raw: str, schema):
@@ -200,13 +215,14 @@ def transcribe_audio(audio_bytes: bytes, filename: str = "audio.webm", language_
 
 
 def generate_personalized_practice(language_code: str, cefr_level: str, weak_skills: list[str], focus_terms: list[str]) -> dict:
-    prompt = f"""Create exactly 3 multiple choice exercises that teach {LANGUAGE_NAMES.get(language_code, language_code)} to an English speaker.
+    prompt = f"""Create exactly 5 multiple choice exercises that teach {LANGUAGE_NAMES.get(language_code, language_code)} to an English speaker.
 CEFR level: {cefr_level}. Focus on these weak skills: {', '.join(weak_skills) or 'vocabulary'}.
 Reuse some of these terms when they fit: {', '.join(focus_terms[:8]) or 'high frequency everyday words'}.
 Return only a JSON object: {{"exercises": [{{"prompt", "options", "answer", "explanation", "skill", "complexity"}}]}}.
 options: exactly 4 distinct strings. answer: copied exactly from options. Only one option may be correct.
 prompt: written in English, quoting {language_code} text in native script. explanation: one sentence in English.
-complexity: basic, intermediate or advanced. Vary the exercises: one vocabulary, one grammar gap, one choosing the natural reply.
+Never include the answer, its translation in brackets or its romanization in the prompt.
+complexity: basic, intermediate or advanced. Vary the exercises: vocabulary, grammar gaps and choosing the natural reply.
 Everyday topics only."""
     payload, usage = _complete([{"role": "system", "content": prompt}], GeneratedPracticePayload, 2200)
     return payload.model_dump() | {"_usage": usage}
