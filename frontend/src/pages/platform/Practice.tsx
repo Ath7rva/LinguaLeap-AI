@@ -74,7 +74,7 @@ function Exercises({ onProgress }: ToolProps) {
   }
   const next = () => { setIndex(index + 1); setResult(null); setPicked(''); startedAt.current = Date.now() }
 
-  if (building) return <Loading label="Writing three exercises around your weakest skills" />
+  if (building) return <Loading label="Generating personalised exercises" />
   if (!items) return error ? <ErrorNote message={error} onRetry={load} /> : <Loading label="Loading exercises" />
 
   const item = items[index]
@@ -82,15 +82,15 @@ function Exercises({ onProgress }: ToolProps) {
     return (
       <section className="panel finish">
         <h2>{right} of {items.length} right</h2>
-        <p>{right === items.length ? 'A clean run. Have the AI write you something new.' : 'The words you missed are waiting in your memory cards.'}</p>
+        <p>{right === items.length ? 'All answers correct. Generate a new personalised set to continue.' : 'Missed words have been added to your memory cards.'}</p>
         {error ? <ErrorNote message={error} onRetry={build} /> : null}
-        <div className="row"><button type="button" className="button" onClick={build}>Write new exercises for my weak spots</button><button type="button" className="button quiet" onClick={load}>Start over</button></div>
+        <div className="row"><button type="button" className="button" onClick={build}>Generate new personalised exercises</button><button type="button" className="button quiet" onClick={load}>Start over</button></div>
       </section>
     )
   }
   return (
     <section className="panel exercise">
-      <div className="panel-head"><span>{index + 1} of {items.length}{personal ? ', written for you by AI' : ''}</span>{!personal ? <button type="button" className="link" onClick={build}>Write exercises for my weak spots</button> : null}</div>
+      <div className="panel-head"><span>{index + 1} of {items.length}{personal ? ', written for you by AI' : ''}</span>{!personal ? <button type="button" className="link" onClick={build}>Generate personalised exercises</button> : null}</div>
       <h2>{item.prompt}</h2>
       {item.options?.length ? (
         <div className="options">
@@ -206,10 +206,10 @@ function Speaking({ code, onProgress }: ToolProps & { dashboard: Dashboard }) {
 
   return (
     <section className="panel speaking">
-      <h2>Read this out loud</h2>
+      <h2>Read this phrase aloud</h2>
       <p className="big-word" lang={code}>{target || 'Type a phrase below'}</p>
       <div className="chips">{phrases[code].map((item) => <button key={item} type="button" aria-pressed={target === item} disabled={recording || scoring} onClick={() => { setTarget(item); setResult(null) }}>{item}</button>)}</div>
-      <label>Or your own phrase<input value={target} maxLength={200} disabled={recording || scoring} onChange={(event) => { setTarget(event.target.value); setResult(null) }} /></label>
+      <label>Or enter your own phrase<input value={target} maxLength={200} disabled={recording || scoring} onChange={(event) => { setTarget(event.target.value); setResult(null) }} /></label>
       <div className="row">
         <button type="button" className="button quiet" disabled={!target.trim() || recording} onClick={() => { if (!speak(target, code)) setError('This browser cannot read text aloud.') }}><Volume2 size={17} /> Hear it</button>
         <button type="button" className={`button ${recording ? 'recording' : ''}`} disabled={!target.trim() || scoring} onClick={recording ? stop : start}>
@@ -268,7 +268,7 @@ function ClipCard({ clip, code, onProgress }: { clip: Clip } & ToolProps) {
       <div className="row">
         <button type="button" className="button" onClick={() => play(1)}><Headphones size={17} /> Play</button>
         <button type="button" className="button quiet" onClick={() => play(0.7)}>Play slowly</button>
-        {!revealed && !result ? <button type="button" className="link" onClick={() => setRevealed(true)}>Show transcript, costs 15 points</button> : null}
+        {!revealed && !result ? <button type="button" className="link" onClick={() => setRevealed(true)}>Show transcript (15 point deduction)</button> : null}
       </div>
       {revealed || result ? <p className="transcript"><strong lang={code}>{clip.text}</strong>{clip.romanization ? <em>{clip.romanization}</em> : null}</p> : null}
       <div className="options">
@@ -307,7 +307,7 @@ function Translate({ code, onProgress }: ToolProps) {
           <p className="big-word" lang={code}>{result.translation} <Listen text={result.translation} code={code} /></p>
           {result.romanization ? <em>{result.romanization}</em> : null}
           {result.cultural_note ? <p>{result.cultural_note}</p> : null}
-          <small>Saved to your cards. Translating earns no XP, since the machine did the work.</small>
+          <small>Saved to your memory cards.</small>
         </div>
       ) : null}
     </section>

@@ -44,20 +44,20 @@ export default function Today({ dashboard, code, onRefresh }: { dashboard: Dashb
           <h2>Daily goal</h2>
           <p className="goal"><b>{Math.min(goal.done, goal.target)}</b> of {goal.target} activities</p>
           <div className="pips" aria-hidden="true">{Array.from({ length: goal.target }, (_, index) => <i key={index} className={index < goal.done ? 'on' : ''} />)}</div>
-          <p>{goal.done >= goal.target ? 'Done for today. Anything more is a bonus.' : 'A lesson, an exercise, a card or a tutor message each count as one.'}</p>
+          <p>{goal.done >= goal.target ? 'Daily goal complete.' : 'Lessons, exercises, cards and tutor messages count towards your goal.'}</p>
         </section>
 
         <section className="wide">
           <h2>Your skills</h2>
           {metrics.scored_activities ? (
             <div className="meters">{dashboard.mastery.filter((item) => item.attempts).map((item) => <Meter key={item.skill} label={item.skill} value={item.mastery} />)}</div>
-          ) : <p>Nothing scored yet. Do one exercise and your first skill shows up here.</p>}
+          ) : <p>Complete an exercise to see your skill scores.</p>}
         </section>
 
         <section className="wide placement-offer">
           <div>
-            <h2>{user.placement_score == null ? 'Not sure where to start?' : `You placed at ${user.cefr_level}`}</h2>
-            <p>{user.placement_score == null ? 'Six questions, about two minutes. It sets your level and the difficulty of your practice.' : `You scored ${user.placement_score}%. Retake it any time in any language.`}</p>
+            <h2>{user.placement_score == null ? 'Placement check' : `You placed at ${user.cefr_level}`}</h2>
+            <p>{user.placement_score == null ? 'Six questions to set your level and practice difficulty.' : `You scored ${user.placement_score}%. Retake it any time in any language.`}</p>
           </div>
           <button type="button" className="button quiet" onClick={() => setPlacing(true)}>{user.placement_score == null ? 'Check my level' : 'Retake the check'}</button>
         </section>
@@ -107,7 +107,7 @@ function Placement({ onClose }: { onClose: () => Promise<void> }) {
         <p>Question {index + 1} of {questions!.length}</p>
         <h1>{question.prompt}</h1>
         <div className="options">{question.options.map((option) => <button key={option} type="button" onClick={() => answer(option)}>{option}</button>)}</div>
-        <button type="button" className="link" onClick={() => answer('skip')}>I do not know this one</button>
+        <button type="button" className="link" onClick={() => answer('skip')}>Skip question</button>
       </> : error ? null : busy || questions ? <p className="loading"><Loader2 className="spin" size={18} /> Working out your level</p> : <Loading label="Loading questions" />}
     </section>
   )

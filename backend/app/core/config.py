@@ -6,8 +6,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     groq_api_key: str = ""
-    # Tried in order. Groq retires models with short notice, so a retired first
-    # choice must not take the tutor down (it did once: llama-3.3-70b-versatile).
+    # Chat models in order of preference.
     groq_chat_models: str = "openai/gpt-oss-120b,openai/gpt-oss-20b"
     groq_stt_model: str = "whisper-large-v3-turbo"
     groq_timeout_seconds: float = 20.0

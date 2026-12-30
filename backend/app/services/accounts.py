@@ -60,7 +60,7 @@ SAMPLE_WEEK = [
 
 
 def create_guest(db: Session, language_code: str) -> User:
-    """A private throwaway account with a week of sample history, flagged is_simulated."""
+    """Create an isolated demo account with sample history, flagged is_simulated."""
     now = datetime.utcnow()
     first_level = CURRICULUM[language_code][0]["lessons"]
     user = User(

@@ -1,7 +1,7 @@
 """Groq calls: tutor chat, translation, practice generation and speech to text.
 
 Rule for this module: if the provider fails, raise AIUnavailable. Nothing here
-invents a lesson, a score or a translation to cover for a failed call.
+returns placeholder content when a call fails.
 """
 import hashlib
 import io

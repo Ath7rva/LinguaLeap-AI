@@ -1,4 +1,4 @@
-"""A short, real placement check. Two questions per level, graded on the server."""
+"""Placement check. Two questions per level, graded on the server."""
 
 PLACEMENT = {
     "hi": [

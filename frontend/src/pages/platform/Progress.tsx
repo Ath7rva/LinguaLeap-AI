@@ -16,9 +16,9 @@ export default function Progress() {
   return (
     <div className="progress">
       <h1>Progress</h1>
-      {data.includes_sample_data ? <p className="fine">Includes the sample week that came with this demo. Anything you do is added to it.</p> : null}
+      {data.includes_sample_data ? <p className="fine">Includes sample activity. New practice is added to these results.</p> : null}
       <dl className="figures">
-        <div><dt>Answers right</dt><dd>{metrics.scored_activities ? `${Math.round(metrics.accuracy)}%` : 'None yet'}</dd><span>{data.correct} right, {data.incorrect} to revisit</span></div>
+        <div><dt>Accuracy</dt><dd>{metrics.scored_activities ? `${Math.round(metrics.accuracy)}%` : 'None yet'}</dd><span>{data.correct} right, {data.incorrect} to revisit</span></div>
         <div><dt>Lessons done</dt><dd>{metrics.completed_lessons} of {metrics.total_lessons}</dd><span>in this language</span></div>
         <div><dt>Activities</dt><dd>{metrics.total_interactions}</dd><span>all time</span></div>
       </dl>
@@ -35,8 +35,8 @@ export default function Progress() {
       </section>
       <section className="panel">
         <h2>Average score by skill</h2>
-        {data.skill_scores.length ? <div className="meters">{[...data.skill_scores].sort((a, b) => a.score - b.score).map((item) => <Meter key={item.skill} label={item.skill} value={item.score} note={`${item.score}%, ${item.n} ${item.n === 1 ? 'answer' : 'answers'}`} />)}</div> : <p>Do a few exercises and your weakest skill rises to the top of this list.</p>}
-        <p className="fine">Only answers that can be right or wrong count. Reading lessons and translating do not.</p>
+        {data.skill_scores.length ? <div className="meters">{[...data.skill_scores].sort((a, b) => a.score - b.score).map((item) => <Meter key={item.skill} label={item.skill} value={item.score} note={`${item.score}%, ${item.n} ${item.n === 1 ? 'answer' : 'answers'}`} />)}</div> : <p>Complete an exercise to see your skill scores.</p>}
+        <p className="fine">Based on scored exercises, listening, speaking and tutor corrections.</p>
       </section>
     </div>
   )

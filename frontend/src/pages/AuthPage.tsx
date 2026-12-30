@@ -77,8 +77,8 @@ export default function AuthPage() {
         <Brand />
         <span className="auth-glyph" aria-hidden="true">{LANGUAGE_META[form.selected_language].glyph}</span>
         <div>
-          <h2>Just looking around?</h2>
-          <p>Skip the form. The demo opens a private workspace with every feature unlocked.</p>
+          <h2>Explore the platform</h2>
+          <p>The demo includes every feature and requires no account.</p>
           <button type="button" className="button" disabled={!!guest.starting} onClick={() => guest.start(form.selected_language)}>
             {guest.starting ? <><Loader2 className="spin" size={16} /> Setting up</> : 'Open the demo'}
           </button>

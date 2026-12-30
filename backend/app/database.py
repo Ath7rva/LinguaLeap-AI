@@ -40,7 +40,7 @@ def create_tables():
 
 
 def migrations_are_current(config: Config) -> bool:
-    """One cheap query. Running Alembic on every serverless cold start cost seconds."""
+    """Return True when the schema is current, so migrations are skipped at startup."""
     head = ScriptDirectory.from_config(config).get_current_head()
     try:
         with engine.connect() as connection:

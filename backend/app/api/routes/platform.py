@@ -81,7 +81,7 @@ def record_provider_usage(db: Session, user: User, operation: str, usage: dict |
 
 
 def recent_conversation(db: Session, user: User, language_code: str):
-    """The last few turns, read from the database so the client cannot forge them."""
+    """Return the most recent conversation turns from the database."""
     rows = db.query(Interaction).filter(
         Interaction.user_id == user.id, Interaction.language_code == language_code,
         Interaction.interaction_type.in_(["tutor", "tutor-question"]), Interaction.is_simulated.is_(False),
@@ -282,7 +282,7 @@ def complete_lesson(
 @router.get("/exercises")
 def exercises(user: User = Depends(get_current_user)):
     return {"language": language_by_code(user.selected_language), "exercises": [
-        # The answer stays on the server, otherwise anyone can read it in the network tab.
+        # Correct answers are never sent to the client.
         {key: value for key, value in item.items() if key not in {"answer", "accept", "meaning"}}
         for item in EXERCISES[user.selected_language]
     ]}
@@ -372,7 +372,7 @@ def translate(payload: TranslationRequest, request: Request, db: Session = Depen
         raise HTTPException(status_code=422, detail="Unsupported language")
     result = ai_service.translate_text(payload.text, payload.language_code)
     usage = result.pop("_usage", None)
-    # Logged as activity, but no XP or mastery: a machine did the translating.
+    # Logged as activity without XP or mastery.
     db.add(Interaction(
         user_id=user.id, language_code=payload.language_code, interaction_type="translation",
         skill="translation", task_complexity="basic", modality="text", feedback_type="explanatory",

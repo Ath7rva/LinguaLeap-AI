@@ -42,8 +42,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     if (!this.state.failed) return this.props.children
     return (
       <main className="fatal">
-        <h1>This page hit a problem</h1>
-        <p>Your progress is saved on the server. Reload to pick up where you left off.</p>
+        <h1>Something went wrong</h1>
+        <p>Your progress is saved. Reload the page to continue.</p>
         <button type="button" className="button" onClick={() => window.location.assign('/')}>Reload LinguaLeap</button>
       </main>
     )

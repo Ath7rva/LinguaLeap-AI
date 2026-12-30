@@ -11,7 +11,6 @@ interface AuthState {
 }
 
 // Tokens live only in localStorage, written here and by the refresh logic in lib/api.ts.
-// Keeping a second copy in this store used to overwrite a fresh token with an expired one.
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({

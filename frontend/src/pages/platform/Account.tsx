@@ -33,7 +33,7 @@ export default function Account({ onLeave }: { onLeave: () => Promise<void> }) {
     <div className="account">
       <h1>Account</h1>
       {error ? <ErrorNote message={error} /> : null}
-      <section className="panel"><h2>{user.is_guest ? 'Demo workspace' : user.name}</h2><p>{user.is_guest ? 'This workspace has no email or password. Leave it and it is gone for you; the server deletes it within a day or so.' : user.email}</p><button type="button" className="button quiet" onClick={onLeave}>{user.is_guest ? 'Leave demo' : 'Sign out'}</button></section>
+      <section className="panel"><h2>{user.is_guest ? 'Demo workspace' : user.name}</h2><p>{user.is_guest ? 'This demo workspace has no email or password. Signing out ends access, and its data is removed after 24 hours.' : user.email}</p><button type="button" className="button quiet" onClick={onLeave}>{user.is_guest ? 'Leave demo' : 'Sign out'}</button></section>
       <section className="panel"><h2>Your data</h2><p>Download everything stored about your learning, or delete it for good.</p>
         <div className="row"><button type="button" className="button quiet" onClick={download}>Download my data</button>
           {confirming ? <><button type="button" className="button danger" onClick={remove}>Yes, delete everything</button><button type="button" className="link" onClick={() => setConfirming(false)}>Keep it</button></> : <button type="button" className="button quiet" onClick={() => setConfirming(true)}>Delete my account</button>}</div>

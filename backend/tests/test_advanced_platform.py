@@ -136,7 +136,7 @@ def fake_completion(content):
     return SimpleNamespace(choices=[message], usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5))
 
 
-def test_tutor_failure_is_an_honest_503_and_changes_nothing(client, monkeypatch):
+def test_tutor_failure_returns_503_and_changes_nothing(client, monkeypatch):
     monkeypatch.setattr(ai.settings, "groq_api_key", "")
     headers = auth_headers(register(client, "tutor-down@example.com", consent=False))
     response = client.post("/platform/tutor", headers=headers, json={"message": "Hallo", "language_code": "de"})

@@ -75,13 +75,13 @@ def root():
 
 @app.exception_handler(AIUnavailable)
 async def ai_unavailable(_request: Request, exc: AIUnavailable):
-    # An honest 503. The client shows a retry button instead of invented tutoring.
+    # Provider outages return 503, and the client offers a retry.
     return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 
 @app.get("/health")
 def health():
-    """Checks the database too, so a green light means the app can really serve."""
+    """Report the state of the API and its database connection."""
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))

@@ -72,12 +72,12 @@ function LessonView({ lesson, code, onClose, onDone }: { lesson: Lesson; code: L
       <h1>{lesson.title}</h1>
       <p className="lead">{lesson.objective}</p>
       <p>{lesson.explanation}</p>
-      <h2>Say these out loud</h2>
+      <h2>Practice phrases</h2>
       <ul className="examples">
         {lesson.examples.map((item) => <li key={item.target}><Listen text={item.target} code={code} /><div><strong lang={code}>{item.target}</strong><em>{item.romanization}</em><span>{item.meaning}</span></div></li>)}
       </ul>
-      <h2>Words to keep</h2>
-      <p>These join your memory cards when you finish.</p>
+      <h2>Vocabulary</h2>
+      <p>Added to your memory cards when you complete the lesson.</p>
       <table className="vocab"><tbody>{lesson.vocabulary.map((item) => <tr key={item.term}><th lang={code}>{item.term}</th><td><em>{item.romanization}</em></td><td>{item.meaning}</td></tr>)}</tbody></table>
       {error ? <ErrorNote message={error} /> : null}
       <button type="button" className="button large" disabled={saving} onClick={lesson.completed ? onClose : finish}>

@@ -3,15 +3,15 @@ import { expect, Page, test } from '@playwright/test'
 async function openDemo(page: Page, language = 'Hindi') {
   await page.goto('/')
   await page.getByRole('radio', { name: language }).click()
-  await page.getByRole('button', { name: `Try ${language} without an account` }).click()
+  await page.getByRole('button', { name: `Try the ${language} demo` }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText(`${language} today`)
 }
 
 test('one click opens a demo with sample progress', async ({ page }) => {
   await openDemo(page)
-  await expect(page.getByText('Private demo with a week')).toBeVisible()
+  await expect(page.getByText('Demo workspace with sample activity')).toBeVisible()
   await page.getByRole('link', { name: 'Progress' }).click()
-  await expect(page.getByText('Includes the sample week')).toBeVisible()
+  await expect(page.getByText('Includes sample activity')).toBeVisible()
 })
 
 test('exercises are graded and the score is shown at the end', async ({ page }) => {

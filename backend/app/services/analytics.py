@@ -9,8 +9,7 @@ def mean_or_zero(values):
     return round(mean(values), 1) if values else 0
 
 
-# Only activities with a right or wrong answer count towards scores. Reading a lesson,
-# asking the tutor a question or using the translator proves nothing about ability.
+# Activity types with a gradable answer. Only these count towards scores.
 SCORED_TYPES = {"exercise", "generated-exercise", "listening", "pronunciation", "review", "tutor"}
 
 

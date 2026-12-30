@@ -10,7 +10,7 @@ SKILLS = ["vocabulary", "grammar", "listening", "speaking", "writing", "translat
 
 
 def award_xp(user: User, amount: int):
-    """Add XP and keep the streak honest: consecutive UTC days with real activity."""
+    """Add XP and update the streak of consecutive active UTC days."""
     today = datetime.utcnow().date()
     last = user.last_active.date() if user.last_active else today
     gap = (today - last).days
