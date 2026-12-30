@@ -35,7 +35,7 @@ jobs:
           python -m alembic current
 
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # newest image Playwright 1.60 supports
     defaults:
       run:
         working-directory: frontend
