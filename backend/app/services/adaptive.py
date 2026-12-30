@@ -76,7 +76,7 @@ def recommendation(db: Session, user: User):
     ).count()
     if due:
         action = {"type": "review", "target": "spaced-review", "title": "Review due vocabulary"}
-        reason = f"{due} {'card is' if due == 1 else 'cards are'} due today. Recalling a word just before you forget it is what makes it stick."
+        reason = f"{due} {'card is' if due == 1 else 'cards are'} due today. Regular review strengthens long term recall."
     elif weakest["attempts"] and weakest["mastery"] < 70:
         action = {"type": "practice", "target": weakest["skill"], "title": f"Strengthen {weakest['skill']}"}
         reason = f"{weakest['skill'].title()} is your weakest skill so far, at {weakest['mastery']:.0f}%."

@@ -48,7 +48,7 @@ export default function Today({ dashboard, code, onRefresh }: { dashboard: Dashb
         </section>
 
         <section className="wide">
-          <h2>Your skills</h2>
+          <h2>Skill mastery</h2>
           {metrics.scored_activities ? (
             <div className="meters">{dashboard.mastery.filter((item) => item.attempts).map((item) => <Meter key={item.skill} label={item.skill} value={item.mastery} />)}</div>
           ) : <p>Complete an exercise to see your skill scores.</p>}
