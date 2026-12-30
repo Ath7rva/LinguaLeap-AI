@@ -262,3 +262,12 @@ def test_research_quality_marks_small_samples(client):
     assert response.status_code == 200
     assert response.json()["warnings"]
     assert "completion_funnel" in response.json()
+
+
+def test_markdown_marks_are_removed_from_tutor_replies():
+    assert ai.TutorPayload(reply="Say **Hallo** or `Tag`.").reply == "Say Hallo or Tag."
+
+
+def test_api_docs_are_not_blocked_by_the_security_policy(client):
+    assert "content-security-policy" not in client.get("/docs").headers
+    assert "content-security-policy" in client.get("/health").headers
